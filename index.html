@@ -192,6 +192,19 @@
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const TL = (n) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(Number(n || 0)) + " TL";
+const CUR = { TRY: "TL", EUR: "€", GBP: "£", USD: "$" };
+const FLIGHT_TR = { Expected: "planlandığı gibi", EnRoute: "havada", Delayed: "rötarlı", Departed: "kalktı", Approaching: "inişe geçiyor",
+  Arrived: "indi", Canceled: "İPTAL", CanceledUncertain: "muhtemelen iptal", Diverted: "yönlendirildi", NotFound: "bulunamadı",
+  Boarding: "biniş", CheckIn: "check-in", GateClosed: "kapı kapandı", Unknown: "bilinmiyor" };
+const money = (n, c) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(Number(n || 0)) + " " + (CUR[c] || "TL");
+/** Müşteri fiyatı ve kâr (şoföre gösterilmez) */
+const priceText = (r) => {
+  if (r.customer_price == null) return "";
+  const c = r.customer_currency || "TRY", tl = r.customer_price_try;
+  if (tl == null) return `${money(r.customer_price, c)} <small class="muted">(kur bekleniyor)</small>`;
+  const p = Number(tl) - Number(r.driver_fee);
+  return `${money(r.customer_price, c)}${c === "TRY" ? "" : ` <small class="muted">≈ ${TL(tl)}</small>`} · kâr <b style="color:${p < 0 ? "var(--danger, #c0392b)" : "inherit"}">${c === "TRY" ? "" : "≈ "}${TL(p)}</b>`;
+};
 const TZ = "Europe/Istanbul";
 const localParts = (d) => {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(d));
@@ -274,8 +287,8 @@ function demoApi() {
     source: "panel", pickup_lat: o.from.lat, pickup_lng: o.from.lng, dropoff_lat: o.to.lat, dropoff_lng: o.to.lng,
     pickup_name: o.from.name, dropoff_name: o.to.name, ...o });
   const res = [
-    mk({ pickup_at: at(-1, "14:00"), from: P.dlm, to: P.hil, customer_name: "Sarah Johnson", passenger_count: 3, driver_fee: 1500, driver_id: "d1", status: "tamamlandi", source: "whatsapp_ses" }),
-    mk({ pickup_at: at(0, "07:15"), from: P.lib, to: P.dlm, customer_name: "Ahmet Yılmaz", customer_phone: "905321234567", passenger_count: 2, driver_fee: 1500, driver_id: "d2", status: "tamamlandi", source: "whatsapp_ses" }),
+    mk({ pickup_at: at(-1, "14:00"), from: P.dlm, to: P.hil, customer_name: "Sarah Johnson", passenger_count: 3, driver_fee: 1500, customer_price: 50, customer_currency: "EUR", customer_price_try: 2780, driver_id: "d1", status: "tamamlandi", source: "whatsapp_ses" }),
+    mk({ pickup_at: at(0, "07:15"), from: P.lib, to: P.dlm, customer_name: "Ahmet Yılmaz", customer_phone: "905321234567", passenger_count: 2, driver_fee: 1500, customer_price: 2500, customer_currency: "TRY", customer_price_try: 2500, driver_id: "d2", status: "tamamlandi", source: "whatsapp_ses" }),
     mk({ pickup_at: new Date(now.getTime() + 25 * 60e3).toISOString(), from: P.dlm, to: P.calis, customer_name: "Thomas Müller", flight_no: "PC1182", passenger_count: 4, driver_fee: 1400, driver_id: "d1", status: "alindi" }),
     mk({ pickup_at: at(0, "18:30"), from: P.yacht, to: P.dlm, customer_name: "Elena Petrova", passenger_count: 2, driver_fee: 1300, driver_id: "d3", status: "atandi", note: "Bebek koltuğu", source: "whatsapp_ses" }),
     mk({ pickup_at: at(0, "21:00"), from: P.dlm, to: P.ölü, customer_name: "James Brown", flight_no: "BA2716", passenger_count: 2, driver_fee: 1600, driver_id: null, status: "bekliyor" }),
@@ -340,7 +353,9 @@ function demoApi() {
     },
     async monthly() {
       const done = res.filter((r) => r.status === "tamamlandi");
-      return [{ month: t.slice(0, 7) + "-01", completed_transfers: done.length, total_driver_fees: done.reduce((s, r) => s + r.driver_fee, 0) }];
+      const priced = done.filter((r) => r.customer_price_try != null);
+      return [{ month: t.slice(0, 7) + "-01", completed_transfers: done.length, total_driver_fees: done.reduce((s, r) => s + r.driver_fee, 0),
+        total_revenue: priced.reduce((s, r) => s + r.customer_price_try, 0), total_profit: priced.reduce((s, r) => s + r.customer_price_try - r.driver_fee, 0), priced_transfers: priced.length }];
     },
     async voice() { await wait(1400); return sample(); },
     async parseText() { await wait(900); return sample(); },
@@ -393,7 +408,7 @@ async function realApi() {
       const out = await fn({ action: "confirm", id: r.id });
       return { no: r.no, status: out.status, sent: true };
     },
-    async assign(id, driverId) { await fn({ action: "assign", id, driver_id: driverId }); },
+    async assign(id, driverId) { return fn({ action: "assign", id, driver_id: driverId }); },
     async cancel(id) { await fn({ action: "cancel", id }); },
     async repool(id, fee) { await fn({ action: "repool", id, fee }); },
     async ledger(driverId) {
@@ -496,7 +511,7 @@ async function renderList() {
             <span class="chip st-${r.status}">${STATUS[r.status]}</span>
             <span>👤 ${esc(r.customer_name)}${r.passenger_count ? ` · ${r.passenger_count} kişi` : ""}</span>
             <span>🚐 ${esc(r.driver?.full_name || (r.status === "bekliyor" ? "Havuzda bekliyor" : "—"))}</span>
-            <span>💰 ${TL(r.driver_fee)}</span>
+            <span>💰 ${TL(r.driver_fee)}${r.customer_price != null ? ` · 💵 ${money(r.customer_price, r.customer_currency)}` : ""}</span>
           </div>
         </div>
       </div>`;
@@ -518,9 +533,10 @@ async function openReservation(r) {
       <dt>Bırakış</dt><dd><a href="${maps(r.dropoff_name, r.dropoff_lat, r.dropoff_lng)}" target="_blank" rel="noopener">${esc(r.dropoff_name)} ↗</a></dd>
       ${r.customer_phone ? `<dt>Telefon</dt><dd><a href="tel:+${esc(r.customer_phone)}">${esc(prettyPhone(r.customer_phone))}</a> <small class="muted">(şoföre gitmez)</small></dd>` : ""}
       ${r.passenger_count ? `<dt>Kişi</dt><dd>${r.passenger_count}</dd>` : ""}
-      ${r.flight_no ? `<dt>Uçuş</dt><dd>${esc(r.flight_no)}</dd>` : ""}
+      ${r.flight_no ? `<dt>Uçuş</dt><dd>${esc(r.flight_no)}${r.flight_status ? ` · ${esc(FLIGHT_TR[r.flight_status] || r.flight_status)}` : ""}${r.flight_eta ? ` · tahmini iniş <b>${localParts(r.flight_eta).time}</b>` : ""}</dd>` : ""}
       ${r.note ? `<dt>Not</dt><dd>${esc(r.note)}</dd>` : ""}
       <dt>Hak ediş</dt><dd><b>${TL(r.driver_fee)}</b></dd>
+      <dt>Müşteri fiyatı</dt><dd>${priceText(r) || '<span class="muted">girilmedi</span>'}</dd>
       <dt>Şoför</dt><dd>${esc(r.driver?.full_name || "—")}</dd>
       <dt>Kaynak</dt><dd>${{ panel: "Panel", whatsapp_ses: "WhatsApp sesli mesaj", whatsapp_yazi: "WhatsApp yazı" }[r.source] || r.source}</dd>
     </dl>
@@ -547,7 +563,12 @@ async function openReservation(r) {
     $("#asgBtn", el).onclick = async () => {
       const v = $("#asg", el).value; if (!v) return toast("Şoför seçin");
       if (v === r.driver_id) return close();
-      try { await api.assign(r.id, v); toast("Şoför atandı, WhatsApp'tan bildirildi"); close(); renderList(); } catch (e) { toast(e.message); }
+      try {
+        const out = await api.assign(r.id, v);
+        const w = (out && out.warnings) || [];
+        toast(w.length ? "Atandı. ⚠️ " + w.join(" ") : "Şoför atandı, WhatsApp'tan bildirildi");
+        close(); renderList();
+      } catch (e) { toast(e.message); }
     };
     const rpBtn = $("#rpBtn", el);
     if (rpBtn) rpBtn.onclick = async () => {
@@ -574,7 +595,7 @@ async function renderNew() {
     <div class="card mic-box">
       <button class="mic" id="mic" aria-label="Sesli rezervasyon">🎤</button>
       <div class="mic-label" id="micLabel">Bas – Konuş</div>
-      <div class="mic-hint" id="micHint">Rezervasyonu söyleyin, form kendiliğinden dolsun.<br>Örn: "Yarın 9.30 Liberty Lykia'dan havalimanına, Ahmet Yılmaz, 2 kişi, hak ediş 1500, Mehmet alsın."</div>
+      <div class="mic-hint" id="micHint">Rezervasyonu söyleyin, form kendiliğinden dolsun.<br>Örn: "Yarın 9.30 Liberty Lykia'dan havalimanına, Ahmet Yılmaz, 2 kişi, hak ediş 1500, müşteri 2500, Mehmet alsın."</div>
       <div class="or"><textarea id="txt" rows="1" placeholder="…veya buraya yazın / yapıştırın"></textarea><button class="btn" id="txtBtn">Doldur</button></div>
       <div id="aiOut"></div>
     </div>
@@ -593,6 +614,12 @@ async function renderNew() {
       <div class="row2">
         <label class="fl"><span>Uçuş kodu</span><input name="flight_no" placeholder="TK2554"></label>
         <label class="fl req"><span>Şoför hak edişi (TL)</span><input name="driver_fee" type="number" min="0" step="10" inputmode="decimal" required></label>
+      </div>
+      <div class="row2">
+        <label class="fl"><span>Müşteri fiyatı <small>(şoföre gitmez)</small></span><input name="customer_price" type="number" min="0" step="1" inputmode="decimal" placeholder="Kâr için"></label>
+        <label class="fl"><span>Para birimi</span><select name="customer_currency">
+          <option value="TRY">TL</option><option value="EUR">€ Euro</option><option value="GBP">£ Sterlin</option><option value="USD">$ Dolar</option>
+        </select></label>
       </div>
       <label class="fl"><span>Not</span><input name="note" placeholder="Bebek koltuğu, tabela…"></label>
       <label class="fl"><span>Şoför</span>
@@ -691,6 +718,7 @@ function fillFromAi(out) {
   if (f.dropoff) setPlace(form.querySelector('[data-place="dropoff"]'), f.dropoff);
   set("customer_name", f.customer_name); set("customer_phone", f.customer_phone ? prettyPhone(f.customer_phone) : null);
   set("passenger_count", f.passenger_count); set("flight_no", f.flight_no); set("note", f.note); set("driver_fee", f.driver_fee);
+  set("customer_price", f.customer_price); if (f.customer_currency) form.elements.customer_currency.value = f.customer_currency;
   form.elements.driver.value = f.requested_driver_id || "";
   $("#aiOut").innerHTML = `
     ${out.text ? `<div class="transcript">🗣️ “${esc(out.text)}”</div>` : ""}
@@ -719,6 +747,8 @@ async function save(form) {
     passenger_count: v.passenger_count ? Number(v.passenger_count) : null,
     flight_no: v.flight_no ? v.flight_no.toUpperCase().replace(/\s+/g, "") : null, note: v.note || null,
     driver_fee: Number(v.driver_fee), requested_driver_id: v.driver || null,
+    customer_price: v.customer_price !== "" && v.customer_price != null ? Number(v.customer_price) : null,
+    customer_currency: v.customer_currency || "TRY",
   };
   const btn = $("#save"); btn.disabled = true; btn.textContent = "Gönderiliyor…";
   try {
@@ -865,7 +895,7 @@ async function renderSummary() {
   app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
   const t = todayLocal();
   const [months, today, ds] = await Promise.all([api.monthly(), api.reservations(localToIso(t, "00:00"), localToIso(addDays(t, 1), "00:00")), api.drivers()]);
-  const cur = months.find((m) => String(m.month).slice(0, 7) === t.slice(0, 7)) || { completed_transfers: 0, total_driver_fees: 0 };
+  const cur = months.find((m) => String(m.month).slice(0, 7) === t.slice(0, 7)) || { completed_transfers: 0, total_driver_fees: 0, total_revenue: 0, total_profit: 0, priced_transfers: 0 };
   const open = today.filter((r) => ["bekliyor", "atandi", "alindi"].includes(r.status)).length;
   const waiting = today.filter((r) => r.status === "bekliyor").length;
   app.innerHTML = `
@@ -880,10 +910,12 @@ async function renderSummary() {
     <div class="stats">
       <div class="card stat"><div class="k">Tamamlanan transfer</div><div class="v">${cur.completed_transfers}</div></div>
       <div class="card stat"><div class="k">Toplam hak ediş</div><div class="v">${TL(cur.total_driver_fees)}</div></div>
+      <div class="card stat"><div class="k">Ciro${cur.priced_transfers < cur.completed_transfers ? ` <small>(${cur.priced_transfers || 0}/${cur.completed_transfers} fiyatlı)</small>` : ""}</div><div class="v">${TL(cur.total_revenue)}</div></div>
+      <div class="card stat"><div class="k">Kâr</div><div class="v">${TL(cur.total_profit)}</div></div>
     </div>
     <div class="day-h">Aylar</div>
-    <div class="card"><table class="t"><thead><tr><th>Ay</th><th class="n">Transfer</th><th class="n">Hak ediş</th></tr></thead><tbody>
-      ${months.map((m) => { const [y, mo] = String(m.month).split("-"); return `<tr><td>${AY[+mo - 1]} ${y}</td><td class="n">${m.completed_transfers}</td><td class="n">${TL(m.total_driver_fees)}</td></tr>`; }).join("") || `<tr><td colspan="3" class="muted">Henüz tamamlanan transfer yok.</td></tr>`}
+    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Ay</th><th class="n">Transfer</th><th class="n">Hak ediş</th><th class="n">Ciro</th><th class="n">Kâr</th></tr></thead><tbody>
+      ${months.map((m) => { const [y, mo] = String(m.month).split("-"); return `<tr><td>${AY[+mo - 1]} ${y}</td><td class="n">${m.completed_transfers}</td><td class="n">${TL(m.total_driver_fees)}</td><td class="n">${TL(m.total_revenue)}</td><td class="n">${TL(m.total_profit)}</td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Henüz tamamlanan transfer yok.</td></tr>`}
     </tbody></table></div>`;
 }
 
