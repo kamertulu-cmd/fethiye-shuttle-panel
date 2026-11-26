@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5f73">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Fethiye Shuttle – Panel</title>
+<script>
+  // Kurulumda doldurulur. Boş bırakılırsa panel DEMO modunda (örnek verilerle) açılır.
+  window.SHUTTLE_CONFIG = {
+    supabaseUrl: "https://zmdomdgpismfydtlmhyh.supabase.co",
+    supabaseAnonKey: "sb_publishable_vuj8miosH4AKN5jjyCiGLA_T6NHVUSZ", // tarayıcıya açık (public) anahtar; veriyi RLS korur
+  };
+</script>
+<style>
+  :root {
+    --bg: #f3f6f7; --card: #ffffff; --ink: #14232b; --muted: #5d6f78; --line: #dde5e8;
+    --accent: #0b5f73; --accent-ink: #ffffff; --accent-soft: #e2f0f3;
+    --ok: #1d7a46; --ok-soft: #e3f3ea; --warn: #9a6200; --warn-soft: #fdf1dc;
+    --bad: #b3261e; --bad-soft: #fbe7e5; --info: #3157a5; --info-soft: #e7edfa;
+    --radius: 14px; --shadow: 0 1px 2px rgba(16,40,50,.06), 0 4px 14px rgba(16,40,50,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme=light]) {
+      --bg: #0e171b; --card: #16232a; --ink: #e6eef1; --muted: #93a6ae; --line: #26363e;
+      --accent: #3fb3c9; --accent-ink: #062a33; --accent-soft: #173a43;
+      --ok: #5fcf8f; --ok-soft: #173326; --warn: #f0b860; --warn-soft: #3a2c12;
+      --bad: #f08a80; --bad-soft: #3d1c1a; --info: #8fb0f5; --info-soft: #1c2944;
+      --shadow: none;
+    }
+  }
+  :root[data-theme=dark] {
+    --bg: #0e171b; --card: #16232a; --ink: #e6eef1; --muted: #93a6ae; --line: #26363e;
+    --accent: #3fb3c9; --accent-ink: #062a33; --accent-soft: #173a43;
+    --ok: #5fcf8f; --ok-soft: #173326; --warn: #f0b860; --warn-soft: #3a2c12;
+    --bad: #f08a80; --bad-soft: #3d1c1a; --info: #8fb0f5; --info-soft: #1c2944;
+    --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 14px calc(88px + env(safe-area-inset-bottom)); }
+  header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 14px 14px 8px; max-width: 720px; margin: 0 auto;
+    display: flex; align-items: center; gap: 10px; }
+  header.top h1 { font-size: 19px; margin: 0; letter-spacing: -.01em; flex: 1; }
+  .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--accent-ink);
+    display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+  .badge { font-size: 12px; padding: 3px 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+  .link-btn { background: none; border: 0; color: var(--muted); font-size: 14px; padding: 6px; cursor: pointer; }
+
+  nav.tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; background: var(--card); border-top: 1px solid var(--line);
+    display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom); }
+  nav.tabs .inner { display: flex; max-width: 720px; width: 100%; }
+  nav.tabs button { flex: 1; background: none; border: 0; padding: 9px 4px 10px; display: flex; flex-direction: column; align-items: center;
+    gap: 2px; font-size: 12px; color: var(--muted); cursor: pointer; }
+  nav.tabs button .ic { font-size: 21px; line-height: 1; }
+  nav.tabs button.on { color: var(--accent); font-weight: 600; }
+  nav.tabs button.new .ic { background: var(--accent); color: var(--accent-ink); width: 44px; height: 30px; border-radius: 15px;
+    display: grid; place-items: center; font-size: 20px; }
+
+  .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin: 4px 0 12px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 8px 4px; border-radius: 9px; font-size: 14px; color: var(--muted); cursor: pointer; }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); }
+  .res { padding: 12px 14px; margin-bottom: 10px; cursor: pointer; display: grid; grid-template-columns: 58px 1fr; gap: 4px 12px; }
+  .res .time { font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+  .res .no { font-size: 12px; color: var(--muted); }
+  .res .route { font-weight: 600; }
+  .res .route .arrow { color: var(--muted); font-weight: 400; margin: 0 4px; }
+  .res .meta { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+  .st-taslak { background: var(--line); color: var(--muted); }
+  .st-bekliyor { background: var(--warn-soft); color: var(--warn); }
+  .st-atandi { background: var(--info-soft); color: var(--info); }
+  .st-alindi { background: var(--accent-soft); color: var(--accent); }
+  .st-tamamlandi { background: var(--ok-soft); color: var(--ok); }
+  .st-iptal { background: var(--bad-soft); color: var(--bad); text-decoration: line-through; }
+  .day-h { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 16px 2px 8px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+
+  /* Yeni rezervasyon */
+  .mic-box { padding: 18px 16px; text-align: center; margin-bottom: 14px; }
+  .mic { width: 96px; height: 96px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); font-size: 40px;
+    cursor: pointer; box-shadow: 0 6px 20px rgba(11,95,115,.35); transition: transform .1s; }
+  .mic:active { transform: scale(.96); }
+  .mic.rec { background: var(--bad); animation: pulse 1.2s infinite; box-shadow: 0 0 0 0 rgba(179,38,30,.5); }
+  .mic.busy { background: var(--muted); cursor: progress; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(179,38,30,.45); } 70% { box-shadow: 0 0 0 18px rgba(179,38,30,0); } 100% { box-shadow: 0 0 0 0 rgba(179,38,30,0); } }
+  .mic-label { margin-top: 10px; font-weight: 600; }
+  .mic-hint { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .or { display: flex; gap: 8px; margin-top: 14px; }
+  .or textarea { flex: 1; min-height: 44px; resize: vertical; }
+  .transcript { text-align: left; font-size: 14px; background: var(--accent-soft); border-radius: 10px; padding: 8px 10px; margin-top: 12px; }
+  .notes { text-align: left; margin-top: 10px; display: grid; gap: 6px; }
+  .note { font-size: 14px; border-radius: 10px; padding: 7px 10px; }
+  .note.miss { background: var(--bad-soft); color: var(--bad); }
+  .note.warn { background: var(--warn-soft); color: var(--warn); }
+
+  form.f { padding: 14px; display: grid; gap: 12px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  label.fl { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  label.fl.req > span::after { content: " *"; color: var(--bad); }
+  input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); outline: none; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .filled { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { background: var(--ok-soft); } 100% { background: var(--bg); } }
+  .place { position: relative; }
+  .place .sel { font-size: 12px; font-weight: 500; color: var(--ok); margin-top: 2px; }
+  .sugg { position: absolute; top: 100%; left: 0; right: 0; z-index: 4; margin-top: 4px; padding: 4px; }
+  .sugg button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  .sugg button:hover, .sugg button:focus { background: var(--accent-soft); }
+  .sugg small { color: var(--muted); }
+  .btn { border: 0; border-radius: 12px; padding: 13px 16px; font-weight: 600; cursor: pointer; background: var(--accent-soft); color: var(--accent); }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.danger { background: var(--bad-soft); color: var(--bad); }
+  .btn.block { width: 100%; }
+  .btn:disabled { opacity: .55; cursor: default; }
+
+  /* Şoförler */
+  .drv { padding: 12px 14px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; flex: none; }
+  .drv .name { font-weight: 600; }
+  .drv .sub { font-size: 13px; color: var(--muted); }
+  .drv .bal { margin-left: auto; text-align: right; }
+  .drv .bal b { display: block; font-size: 17px; white-space: nowrap; }
+  .drv .bal small { color: var(--muted); font-size: 12px; }
+  .off { opacity: .55; }
+
+  .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+  .stat { padding: 14px; }
+  .stat .k { font-size: 13px; color: var(--muted); }
+  .stat .v { font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.t th, table.t td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  table.t td.n, table.t th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pos { color: var(--ok); } .neg { color: var(--bad); }
+
+  /* Alt pencere */
+  .sheet-bg { position: fixed; inset: 0; background: rgba(5,20,26,.45); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: var(--card); width: 100%; max-width: 720px; max-height: 88vh; overflow: auto; border-radius: 18px 18px 0 0;
+    padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); }
+  .sheet .grip { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 10px; }
+  .sheet h2 { font-size: 19px; margin: 4px 0 2px; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 6px 10px; font-size: 15px; margin: 12px 0; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; }
+  .kv a { color: var(--accent); }
+  .actions { display: grid; gap: 8px; margin-top: 12px; }
+  .toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30;
+    background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; max-width: 90vw; box-shadow: var(--shadow); }
+
+  .login { max-width: 380px; margin: 12vh auto 0; padding: 22px; }
+  .login h2 { margin: 0 0 4px; }
+  .login p { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .err { color: var(--bad); font-size: 14px; }
+  .muted { color: var(--muted); }
+  .sp { height: 12px; }
+</style>
+</head>
+<body>
+<header class="top" id="top" hidden>
+  <div class="logo">FS</div>
+  <h1>Fethiye Shuttle</h1>
+  <span class="badge" id="demoBadge" hidden>DEMO</span>
+  <button class="link-btn" id="logout" hidden>Çıkış</button>
+</header>
+<main class="wrap" id="app"></main>
+<nav class="tabs" id="tabs" hidden>
+  <div class="inner">
+    <button data-tab="list" class="on"><span class="ic">🗓️</span>Transferler</button>
+    <button data-tab="new" class="new"><span class="ic">＋</span>Yeni</button>
+    <button data-tab="drivers"><span class="ic">🚐</span>Şoförler</button>
+    <button data-tab="summary"><span class="ic">📊</span>Özet</button>
+  </div>
+</nav>
+
+<script type="module">
+// ═════════════════════════ yardımcılar ═════════════════════════
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TL = (n) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(Number(n || 0)) + " TL";
+const TZ = "Europe/Istanbul";
+const localParts = (d) => {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(d));
+  const g = (t) => p.find((x) => x.type === t).value;
+  return { date: `${g("year")}-${g("month")}-${g("day")}`, time: `${g("hour")}:${g("minute")}` };
+};
+const localToIso = (date, time) => new Date(`${date}T${time}:00+03:00`).toISOString();
+const todayLocal = () => localParts(new Date()).date;
+const addDays = (date, n) => localParts(new Date(new Date(`${date}T12:00:00+03:00`).getTime() + n * 864e5)).date;
+const GUN = ["Pazar", "Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi"];
+const AY = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const dayTitle = (date) => {
+  const t = todayLocal();
+  const [y, m, d] = date.split("-").map(Number);
+  const base = `${d} ${AY[m - 1]} ${GUN[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`;
+  if (date === t) return `Bugün · ${base}`;
+  if (date === addDays(t, 1)) return `Yarın · ${base}`;
+  if (date === addDays(t, -1)) return `Dün · ${base}`;
+  return base;
+};
+const STATUS = { taslak: "Taslak", bekliyor: "Havuzda", atandi: "Atandı", alindi: "Yolda", tamamlandi: "Tamamlandı", iptal: "İptal" };
+const prettyPhone = (p) => !p ? "" : (p.startsWith("90") && p.length === 12 ? `0${p.slice(2, 5)} ${p.slice(5, 8)} ${p.slice(8, 10)} ${p.slice(10)}` : "+" + p);
+const normPhone = (raw) => {
+  if (!raw) return null;
+  let d = String(raw).replace(/[^\d+]/g, "");
+  if (d.startsWith("+")) d = d.slice(1); else if (d.startsWith("00")) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith("0")) d = "90" + d.slice(1); else if (d.length === 10 && d.startsWith("5")) d = "90" + d;
+  d = d.replace(/\D/g, "");
+  return d.length >= 10 && d.length <= 15 ? d : null;
+};
+const maps = (name, lat, lng) => lat != null && lng != null
+  ? `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`
+  : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + " Fethiye")}`;
+const initials = (n) => n.split(" ").map((w) => w[0]).slice(0, 2).join("").toLocaleUpperCase("tr");
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.append(t);
+  setTimeout(() => t.remove(), 2600);
+}
+/** confirm() yerine sayfa içi onay penceresi (her ortamda çalışır) */
+function ask(message, okText = "Evet", danger = false) {
+  return new Promise((resolve) => {
+    sheet(`<h2 style="margin-top:8px">${esc(message)}</h2>
+      <div class="actions"><button class="btn ${danger ? "danger" : "primary"}" id="askOk">${esc(okText)}</button>
+      <button class="btn" id="askNo">Vazgeç</button></div>`, (el, close) => {
+      el.parentElement.addEventListener("click", (e) => { if (e.target === el.parentElement) resolve(false); });
+      $("#askOk", el).onclick = () => { close(); resolve(true); };
+      $("#askNo", el).onclick = () => { close(); resolve(false); };
+    });
+  });
+}
+function sheet(html, onMount) {
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet" role="dialog"><div class="grip"></div>${html}</div>`;
+  bg.addEventListener("click", (e) => { if (e.target === bg) bg.remove(); });
+  document.body.append(bg);
+  onMount?.(bg.firstElementChild, () => bg.remove());
+}
+
+// ═════════════════════════ veri katmanı ═════════════════════════
+const CFG = window.SHUTTLE_CONFIG || {};
+const DEMO = !CFG.supabaseUrl || !CFG.supabaseAnonKey;
+
+function demoApi() {
+  const now = new Date(), t = todayLocal();
+  const at = (dayOff, hm) => localToIso(addDays(t, dayOff), hm);
+  const drivers = [
+    { id: "d1", full_name: "Mehmet Kaya", phone: "905330000001", plate: "48 ABC 101", in_pool: true, active: true },
+    { id: "d2", full_name: "Ali Demir", phone: "905330000002", plate: "48 DEF 202", in_pool: true, active: true },
+    { id: "d3", full_name: "Hasan Çelik", phone: "905330000003", plate: "48 GHI 303", in_pool: true, active: true },
+    { id: "d4", full_name: "Emre Aydın", phone: "905330000004", plate: "48 JKL 404", in_pool: false, active: true },
+  ];
+  const P = {
+    dlm: { name: "Dalaman Havalimanı", lat: 36.7133, lng: 28.7925 },
+    lib: { name: "Liberty Lykia", lat: null, lng: null }, hil: { name: "Hillside Beach Club", lat: null, lng: null },
+    calis: { name: "Çalış Plajı", lat: null, lng: null }, ölü: { name: "Ölüdeniz Meydan", lat: null, lng: null },
+    yacht: { name: "Yacht Classic Hotel", lat: null, lng: null }, hisar: { name: "Hisarönü", lat: null, lng: null },
+  };
+  let no = 1040;
+  const mk = (o) => ({ id: "r" + (++no), no, customer_phone: null, passenger_count: null, flight_no: null, note: null, requested_driver_id: null,
+    source: "panel", pickup_lat: o.from.lat, pickup_lng: o.from.lng, dropoff_lat: o.to.lat, dropoff_lng: o.to.lng,
+    pickup_name: o.from.name, dropoff_name: o.to.name, ...o });
+  const res = [
+    mk({ pickup_at: at(-1, "14:00"), from: P.dlm, to: P.hil, customer_name: "Sarah Johnson", passenger_count: 3, driver_fee: 1500, driver_id: "d1", status: "tamamlandi", source: "whatsapp_ses" }),
+    mk({ pickup_at: at(0, "07:15"), from: P.lib, to: P.dlm, customer_name: "Ahmet Yılmaz", customer_phone: "905321234567", passenger_count: 2, driver_fee: 1500, driver_id: "d2", status: "tamamlandi", source: "whatsapp_ses" }),
+    mk({ pickup_at: new Date(now.getTime() + 25 * 60e3).toISOString(), from: P.dlm, to: P.calis, customer_name: "Thomas Müller", flight_no: "PC1182", passenger_count: 4, driver_fee: 1400, driver_id: "d1", status: "alindi" }),
+    mk({ pickup_at: at(0, "18:30"), from: P.yacht, to: P.dlm, customer_name: "Elena Petrova", passenger_count: 2, driver_fee: 1300, driver_id: "d3", status: "atandi", note: "Bebek koltuğu", source: "whatsapp_ses" }),
+    mk({ pickup_at: at(0, "21:00"), from: P.dlm, to: P.ölü, customer_name: "James Brown", flight_no: "BA2716", passenger_count: 2, driver_fee: 1600, driver_id: null, status: "bekliyor" }),
+    mk({ pickup_at: at(1, "09:30"), from: P.lib, to: P.dlm, customer_name: "Mustafa Şahin", customer_phone: "905339876543", passenger_count: 1, driver_fee: 1500, driver_id: "d2", status: "atandi", source: "whatsapp_ses" }),
+    mk({ pickup_at: at(1, "13:45"), from: P.hisar, to: P.dlm, customer_name: "Anna Schmidt", passenger_count: 5, driver_fee: 1800, driver_id: null, status: "bekliyor" }),
+    mk({ pickup_at: at(2, "06:00"), from: P.calis, to: P.dlm, customer_name: "Oliver Smith", passenger_count: 2, driver_fee: 1200, driver_id: "d4", status: "atandi" }),
+  ];
+  const ledger = [
+    { id: "l1", driver_id: "d1", kind: "hakedis", amount: 1500, note: "Transfer #1041", created_at: at(-1, "15:20") },
+    { id: "l2", driver_id: "d2", kind: "hakedis", amount: 1500, note: "Transfer #1042", created_at: at(0, "08:40") },
+    { id: "l0", driver_id: "d1", kind: "hakedis", amount: 2200, note: "Önceki dönem", created_at: at(-6, "12:00") },
+    { id: "l3", driver_id: "d1", kind: "odeme", amount: -2000, note: "Elden ödeme", created_at: at(-3, "19:00") },
+    { id: "l4", driver_id: "d3", kind: "hakedis", amount: 1300, note: "Önceki dönem", created_at: at(-4, "11:00") },
+  ];
+  const placeList = Object.values(P).concat([{ name: "Göcek Marina", lat: null, lng: null }, { name: "Kayaköy", lat: null, lng: null }, { name: "Fethiye Otogar", lat: null, lng: null }]);
+  const withDriver = (r) => ({ ...r, driver: drivers.find((d) => d.id === r.driver_id) || null });
+  const sample = () => ({
+    text: "Yarın sabah dokuz buçukta Liberty Lykia'dan Dalaman Havalimanı'na, Ahmet Yılmaz, sıfır beş yüz otuz iki yüz yirmi üç kırk beş altmış yedi, iki kişi, hak ediş bin beş yüz, Mehmet alsın.",
+    missing: [], warnings: ["Demo modunda ses gerçek olarak çözümlenmez; form örnek bir rezervasyonla dolduruldu."],
+    fields: { pickup_local: `${addDays(t, 1)}T09:30`, pickup: { id: "p-lib", ...P.lib }, dropoff: { id: "p-dlm", ...P.dlm },
+      customer_name: "Ahmet Yılmaz", customer_phone: "905321234567", passenger_count: 2, flight_no: null, note: null, driver_fee: 1500, requested_driver_id: "d1" },
+  });
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  return {
+    async session() { return { email: "demo@fethiyeshuttle" }; },
+    async login() {}, async logout() {},
+    async reservations(from, to) {
+      return res.filter((r) => r.pickup_at >= from && r.pickup_at < to).sort((a, b) => a.pickup_at.localeCompare(b.pickup_at)).map(withDriver);
+    },
+    async drivers() {
+      return drivers.map((d) => {
+        const l = ledger.filter((x) => x.driver_id === d.id);
+        return { ...d, balance: l.reduce((s, x) => s + x.amount, 0), completed_jobs: l.filter((x) => x.kind === "hakedis").length };
+      });
+    },
+    async create(row, sendNow) {
+      const r = mk({ ...row, from: { name: row.pickup_name, lat: row.pickup_lat, lng: row.pickup_lng }, to: { name: row.dropoff_name, lat: row.dropoff_lat, lng: row.dropoff_lng },
+        status: row.requested_driver_id ? "atandi" : "bekliyor", driver_id: row.requested_driver_id || null });
+      res.push(r); await wait(400);
+      return { no: r.no, status: r.status, sent: sendNow };
+    },
+    async assign(id, driverId) { const r = res.find((x) => x.id === id); r.driver_id = driverId; r.status = "atandi"; await wait(300); },
+    async cancel(id) { const r = res.find((x) => x.id === id); r.status = "iptal"; await wait(300); },
+    async repool(id, fee) { const r = res.find((x) => x.id === id); r.status = "bekliyor"; r.driver_id = null; r.driver_fee = fee; await wait(400); },
+    async ledger(driverId) {
+      return ledger.filter((x) => x.driver_id === driverId).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    },
+    async pay(driverId, amount, note) { ledger.push({ id: "l" + Math.random(), driver_id: driverId, kind: "odeme", amount: -amount, note, created_at: new Date().toISOString() }); },
+    async saveDriver(d) {
+      if (d.id) Object.assign(drivers.find((x) => x.id === d.id), d);
+      else drivers.push({ ...d, id: "d" + (drivers.length + 1) });
+    },
+    async monthly() {
+      const done = res.filter((r) => r.status === "tamamlandi");
+      return [{ month: t.slice(0, 7) + "-01", completed_transfers: done.length, total_driver_fees: done.reduce((s, r) => s + r.driver_fee, 0) }];
+    },
+    async voice() { await wait(1400); return sample(); },
+    async parseText() { await wait(900); return sample(); },
+    async places(q) {
+      const n = q.toLocaleLowerCase("tr");
+      return placeList.filter((p) => p.name.toLocaleLowerCase("tr").includes(n)).slice(0, 5).map((p, i) => ({ id: "p" + i, ...p, source: "liste" }));
+    },
+  };
+}
+
+async function realApi() {
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  async function fn(body, isForm = false) {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(`${CFG.supabaseUrl}/functions/v1/shuttle/panel`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session?.access_token}`, apikey: CFG.supabaseAnonKey, ...(isForm ? {} : { "Content-Type": "application/json" }) },
+      body: isForm ? body : JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || `Hata ${res.status}`);
+    return json;
+  }
+  let adminId = null;
+  return {
+    async session() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) return null;
+      const [a] = must(await sb.from("admins").select("id").eq("auth_user_id", session.user.id));
+      if (!a) throw new Error("Bu kullanıcı yönetici olarak tanımlı değil.");
+      adminId = a.id;
+      return { email: session.user.email };
+    },
+    async login(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
+    async logout() { await sb.auth.signOut(); },
+    async reservations(from, to) {
+      return must(await sb.from("reservations").select("*, driver:drivers!reservations_driver_id_fkey(id, full_name, phone)")
+        .gte("pickup_at", from).lt("pickup_at", to).order("pickup_at"));
+    },
+    async drivers() {
+      const [ds, bs] = await Promise.all([sb.from("drivers").select("*").order("full_name"), sb.from("driver_balances").select("*")]);
+      const bal = new Map(must(bs).map((b) => [b.driver_id, b]));
+      return must(ds).map((d) => ({ ...d, balance: Number(bal.get(d.id)?.balance || 0), completed_jobs: Number(bal.get(d.id)?.completed_jobs || 0) }));
+    },
+    async create(row, sendNow) {
+      const [r] = must(await sb.from("reservations").insert({ ...row, status: "taslak", source: "panel", created_by: adminId }).select());
+      if (!sendNow) return { no: r.no, status: "taslak" };
+      const out = await fn({ action: "confirm", id: r.id });
+      return { no: r.no, status: out.status, sent: true };
+    },
+    async assign(id, driverId) { await fn({ action: "assign", id, driver_id: driverId }); },
+    async cancel(id) { await fn({ action: "cancel", id }); },
+    async repool(id, fee) { await fn({ action: "repool", id, fee }); },
+    async ledger(driverId) {
+      return must(await sb.from("ledger_entries").select("*").eq("driver_id", driverId).order("created_at", { ascending: false }).limit(200));
+    },
+    async pay(driverId, amount, note) { must(await sb.rpc("record_payment", { p_driver: driverId, p_amount: amount, p_note: note || null })); },
+    async saveDriver(d) {
+      const row = { full_name: d.full_name, phone: d.phone, plate: d.plate || null, in_pool: d.in_pool, active: d.active };
+      if (d.id) must(await sb.from("drivers").update(row).eq("id", d.id));
+      else must(await sb.from("drivers").insert(row));
+    },
+    async monthly() { return must(await sb.from("monthly_summary").select("*").order("month", { ascending: false }).limit(12)); },
+    async voice(blob) { const f = new FormData(); f.append("audio", blob, "ses." + (blob.type.includes("mp4") ? "m4a" : "webm")); return fn(f, true); },
+    async parseText(text) { return fn({ action: "parse_text", text }); },
+    async places(query) { return (await fn({ action: "places", query })).results; },
+    async pickPlace(google, typed) { return fn({ action: "place_pick", google, typed }); },
+  };
+}
+
+let api;
+const state = { tab: "list", range: "today", draft: null };
+
+// ═════════════════════════ ekranlar ═════════════════════════
+const app = $("#app");
+
+async function boot() {
+  $("#demoBadge").hidden = !DEMO;
+  try { api = DEMO ? demoApi() : await realApi(); }
+  catch (e) { app.innerHTML = `<div class="card login"><h2>Bağlantı hatası</h2><p class="err">${esc(e.message)}</p></div>`; return; }
+  let s = null;
+  try { s = await api.session(); } catch (e) { return showLogin(e.message); }
+  if (!s) return showLogin();
+  $("#top").hidden = false; $("#tabs").hidden = false; $("#logout").hidden = DEMO;
+  go(state.tab);
+}
+
+function showLogin(error) {
+  $("#top").hidden = true; $("#tabs").hidden = true;
+  app.innerHTML = `
+    <form class="card login" id="lf">
+      <div class="logo" style="margin-bottom:12px">FS</div>
+      <h2>Fethiye Shuttle</h2><p>Yönetim paneline giriş</p>
+      <label class="fl"><span>E-posta</span><input type="email" name="email" autocomplete="username" required></label>
+      <div class="sp"></div>
+      <label class="fl"><span>Şifre</span><input type="password" name="password" autocomplete="current-password" required></label>
+      <div class="sp"></div>
+      ${error ? `<p class="err">${esc(error)}</p>` : ""}
+      <button class="btn primary block">Giriş yap</button>
+    </form>`;
+  $("#lf").onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try { await api.login(fd.get("email"), fd.get("password")); boot(); }
+    catch (err) { showLogin(err.message === "Invalid login credentials" ? "E-posta veya şifre hatalı." : err.message); }
+  };
+}
+
+function go(tab) {
+  state.tab = tab;
+  document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  window.scrollTo(0, 0);
+  ({ list: renderList, new: renderNew, drivers: renderDrivers, summary: renderSummary })[tab]();
+}
+document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+$("#logout").onclick = async () => { await api.logout(); boot(); };
+
+// ───── Transferler ─────
+async function renderList() {
+  const t = todayLocal();
+  const ranges = {
+    today: [t, addDays(t, 1)], tomorrow: [addDays(t, 1), addDays(t, 2)],
+    week: [t, addDays(t, 7)], past: [addDays(t, -30), t],
+  };
+  const [a, b] = ranges[state.range];
+  app.innerHTML = `
+    <div class="seg" role="tablist">
+      ${[["today", "Bugün"], ["tomorrow", "Yarın"], ["week", "7 gün"], ["past", "Geçmiş"]]
+        .map(([k, l]) => `<button data-r="${k}" class="${state.range === k ? "on" : ""}">${l}</button>`).join("")}
+    </div>
+    <div id="lst"><p class="empty">Yükleniyor…</p></div>`;
+  app.querySelectorAll(".seg button").forEach((x) => (x.onclick = () => { state.range = x.dataset.r; renderList(); }));
+  let rows;
+  try { rows = await api.reservations(localToIso(a, "00:00"), localToIso(b, "00:00")); }
+  catch (e) { $("#lst").innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return; }
+  if (state.range === "past") rows.reverse();
+  if (!rows.length) { $("#lst").innerHTML = `<p class="empty">Bu aralıkta transfer yok.<br><br><button class="btn primary" id="toNew">＋ Yeni rezervasyon</button></p>`; $("#toNew").onclick = () => go("new"); return; }
+  let html = "", lastDay = "";
+  for (const r of rows) {
+    const { date, time } = localParts(r.pickup_at);
+    if (date !== lastDay) { html += `<div class="day-h">${esc(dayTitle(date))}</div>`; lastDay = date; }
+    html += `
+      <div class="card res" data-id="${esc(r.id)}" tabindex="0">
+        <div><div class="time">${time}</div><div class="no">#${r.no}</div></div>
+        <div>
+          <div class="route">${esc(r.pickup_name)}<span class="arrow">→</span>${esc(r.dropoff_name)}</div>
+          <div class="meta">
+            <span class="chip st-${r.status}">${STATUS[r.status]}</span>
+            <span>👤 ${esc(r.customer_name)}${r.passenger_count ? ` · ${r.passenger_count} kişi` : ""}</span>
+            <span>🚐 ${esc(r.driver?.full_name || (r.status === "bekliyor" ? "Havuzda bekliyor" : "—"))}</span>
+            <span>💰 ${TL(r.driver_fee)}</span>
+          </div>
+        </div>
+      </div>`;
+  }
+  $("#lst").innerHTML = html;
+  $("#lst").querySelectorAll(".res").forEach((el) => (el.onclick = () => openReservation(rows.find((r) => r.id === el.dataset.id))));
+}
+
+async function openReservation(r) {
+  const drivers = (await api.drivers()).filter((d) => d.active);
+  const open = !["tamamlandi", "iptal"].includes(r.status);
+  const { date, time } = localParts(r.pickup_at);
+  sheet(`
+    <h2>#${r.no} · ${esc(r.customer_name)}</h2>
+    <span class="chip st-${r.status}">${STATUS[r.status]}</span>
+    <dl class="kv">
+      <dt>Alış saati</dt><dd>${esc(dayTitle(date))} · <b>${time}</b></dd>
+      <dt>Alış</dt><dd><a href="${maps(r.pickup_name, r.pickup_lat, r.pickup_lng)}" target="_blank" rel="noopener">${esc(r.pickup_name)} ↗</a></dd>
+      <dt>Bırakış</dt><dd><a href="${maps(r.dropoff_name, r.dropoff_lat, r.dropoff_lng)}" target="_blank" rel="noopener">${esc(r.dropoff_name)} ↗</a></dd>
+      ${r.customer_phone ? `<dt>Telefon</dt><dd><a href="tel:+${esc(r.customer_phone)}">${esc(prettyPhone(r.customer_phone))}</a> <small class="muted">(şoföre gitmez)</small></dd>` : ""}
+      ${r.passenger_count ? `<dt>Kişi</dt><dd>${r.passenger_count}</dd>` : ""}
+      ${r.flight_no ? `<dt>Uçuş</dt><dd>${esc(r.flight_no)}</dd>` : ""}
+      ${r.note ? `<dt>Not</dt><dd>${esc(r.note)}</dd>` : ""}
+      <dt>Hak ediş</dt><dd><b>${TL(r.driver_fee)}</b></dd>
+      <dt>Şoför</dt><dd>${esc(r.driver?.full_name || "—")}</dd>
+      <dt>Kaynak</dt><dd>${{ panel: "Panel", whatsapp_ses: "WhatsApp sesli mesaj", whatsapp_yazi: "WhatsApp yazı" }[r.source] || r.source}</dd>
+    </dl>
+    ${open ? `
+    <div class="actions">
+      <label class="fl"><span>${r.driver_id ? "Şoförü değiştir" : "Şoför ata"}</span>
+        <select id="asg"><option value="">Seçin…</option>
+          ${drivers.map((d) => `<option value="${d.id}" ${d.id === r.driver_id ? "selected" : ""}>${esc(d.full_name)}</option>`).join("")}
+        </select></label>
+      <button class="btn primary" id="asgBtn">Ata ve WhatsApp'tan bildir</button>
+      ${["atandi", "bekliyor"].includes(r.status) ? `
+      <div class="card" style="padding:12px;display:grid;gap:8px;margin-top:6px">
+        <b>${r.status === "atandi" ? "Havuza geri gönder" : "Fiyatı güncelleyip havuza tekrar gönder"}</b>
+        <small class="muted">${r.status === "atandi" ? `${esc(r.driver?.full_name || "Şoför")} işi bırakır, ona "sizden alındı" mesajı gider; diğer şoförlere yeni fiyatla "Kabul Et" gider.` : "Havuzdaki tüm şoförlere yeni fiyatla tekrar mesaj gider."}</small>
+        <div class="row2" style="align-items:end">
+          <label class="fl"><span>Yeni hak ediş (TL)</span><input id="rpFee" type="number" min="0" step="10" inputmode="decimal" value="${r.driver_fee}"></label>
+          <button class="btn" id="rpBtn">🔁 Havuza gönder</button>
+        </div>
+      </div>` : ""}
+      <button class="btn danger" id="cnl">Transferi iptal et</button>
+    </div>` : ""}
+  `, (el, close) => {
+    if (!open) return;
+    $("#asgBtn", el).onclick = async () => {
+      const v = $("#asg", el).value; if (!v) return toast("Şoför seçin");
+      if (v === r.driver_id) return close();
+      try { await api.assign(r.id, v); toast("Şoför atandı, WhatsApp'tan bildirildi"); close(); renderList(); } catch (e) { toast(e.message); }
+    };
+    const rpBtn = $("#rpBtn", el);
+    if (rpBtn) rpBtn.onclick = async () => {
+      const fee = Number($("#rpFee", el).value);
+      if (!(fee >= 0)) return toast("Tutar hatalı");
+      const changed = fee !== Number(r.driver_fee);
+      if (!(await ask(`#${r.no} ${changed ? TL(fee) + " hak edişle" : "aynı fiyatla (" + TL(fee) + ")"} havuza gönderilsin mi?`, "Havuza gönder"))) return;
+      try { await api.repool(r.id, fee); toast(`#${r.no} havuza gönderildi 📣`); close(); renderList(); } catch (e) { toast(e.message); }
+    };
+    $("#cnl", el).onclick = async () => {
+      if (!(await ask(`#${r.no} iptal edilsin mi? Atanmış şoföre WhatsApp'tan haber gider.`, "İptal et", true))) return;
+      try { await api.cancel(r.id); toast("İptal edildi"); close(); renderList(); } catch (e) { toast(e.message); }
+    };
+  });
+}
+
+// ───── Yeni rezervasyon ─────
+let rec = null;
+async function renderNew() {
+  const drivers = (await api.drivers()).filter((d) => d.active);
+  const pool = drivers.filter((d) => d.in_pool).length;
+  const t = todayLocal();
+  app.innerHTML = `
+    <div class="card mic-box">
+      <button class="mic" id="mic" aria-label="Sesli rezervasyon">🎤</button>
+      <div class="mic-label" id="micLabel">Bas – Konuş</div>
+      <div class="mic-hint" id="micHint">Rezervasyonu söyleyin, form kendiliğinden dolsun.<br>Örn: "Yarın 9.30 Liberty Lykia'dan havalimanına, Ahmet Yılmaz, 2 kişi, hak ediş 1500, Mehmet alsın."</div>
+      <div class="or"><textarea id="txt" rows="1" placeholder="…veya buraya yazın / yapıştırın"></textarea><button class="btn" id="txtBtn">Doldur</button></div>
+      <div id="aiOut"></div>
+    </div>
+    <form class="card f" id="nf" autocomplete="off">
+      <div class="row2">
+        <label class="fl req"><span>Tarih</span><input type="date" name="date" value="${t}" required></label>
+        <label class="fl req"><span>Alış saati</span><input type="time" name="time" required></label>
+      </div>
+      ${placeField("pickup", "Alış yeri")}
+      ${placeField("dropoff", "Bırakış yeri")}
+      <label class="fl req"><span>Müşteri adı soyadı</span><input name="customer_name" required></label>
+      <div class="row2">
+        <label class="fl"><span>Telefon <small>(şoföre gitmez)</small></span><input name="customer_phone" type="tel" inputmode="tel" placeholder="0532 …"></label>
+        <label class="fl"><span>Kişi sayısı</span><input name="passenger_count" type="number" min="1" inputmode="numeric"></label>
+      </div>
+      <div class="row2">
+        <label class="fl"><span>Uçuş kodu</span><input name="flight_no" placeholder="TK2554"></label>
+        <label class="fl req"><span>Şoför hak edişi (TL)</span><input name="driver_fee" type="number" min="0" step="10" inputmode="decimal" required></label>
+      </div>
+      <label class="fl"><span>Not</span><input name="note" placeholder="Bebek koltuğu, tabela…"></label>
+      <label class="fl"><span>Şoför</span>
+        <select name="driver">
+          <option value="">Havuza gönder (${pool} şoför – ilk kabul eden alır)</option>
+          ${drivers.map((d) => `<option value="${d.id}">${esc(d.full_name)}</option>`).join("")}
+        </select></label>
+      <button class="btn primary block" id="save">Kaydet ve WhatsApp'tan gönder</button>
+    </form>`;
+  const form = $("#nf");
+  setupPlace(form, "pickup"); setupPlace(form, "dropoff");
+  $("#mic").onclick = toggleRecording;
+  $("#txtBtn").onclick = async () => {
+    const v = $("#txt").value.trim(); if (!v) return;
+    $("#txtBtn").disabled = true;
+    try { fillFromAi(await api.parseText(v)); } catch (e) { toast(e.message); }
+    $("#txtBtn").disabled = false;
+  };
+  form.onsubmit = (e) => { e.preventDefault(); save(form); };
+}
+
+function placeField(key, label) {
+  return `<div class="place" data-place="${key}">
+    <label class="fl req"><span>${label}</span><input name="${key}_q" placeholder="Otel, mevki veya havalimanı" required></label>
+    <div class="sel" hidden></div><div class="card sugg" hidden></div></div>`;
+}
+function setupPlace(form, key) {
+  const box = form.querySelector(`[data-place="${key}"]`);
+  const input = box.querySelector("input"), sugg = box.querySelector(".sugg"), sel = box.querySelector(".sel");
+  let timer;
+  input.oninput = () => {
+    box._val = null; sel.hidden = true;
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { sugg.hidden = true; return; }
+    timer = setTimeout(async () => {
+      try {
+        const list = await api.places(q);
+        if (!list.length) { sugg.hidden = true; return; }
+        sugg.innerHTML = list.map((p, i) => `<button type="button" data-i="${i}">${esc(p.name)} <small>${esc(p.area || (p.source === "google" ? "Google" : ""))}</small></button>`).join("");
+        sugg.hidden = false;
+        sugg.querySelectorAll("button").forEach((b) => (b.onclick = async () => {
+          let pick = list[+b.dataset.i];
+          if (pick.google && api.pickPlace) {
+            try { pick = await api.pickPlace(pick.google, input.value.trim()); } catch (e) { toast(e.message); }
+          }
+          setPlace(box, pick);
+        }));
+      } catch { sugg.hidden = true; }
+    }, 300);
+  };
+  input.onblur = () => setTimeout(() => (sugg.hidden = true), 200);
+}
+function setPlace(box, p) {
+  const input = box.querySelector("input"), sel = box.querySelector(".sel");
+  box._val = p; input.value = p.name;
+  box.querySelector(".sugg").hidden = true;
+  sel.hidden = false; sel.textContent = p.lat != null ? "✓ Konum haritada bulundu" : "Konum yok – şoföre isimle arama linki gider";
+}
+
+async function toggleRecording() {
+  const mic = $("#mic"), label = $("#micLabel"), hint = $("#micHint");
+  if (rec?.state === "recording") { rec.stop(); return; }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    if (DEMO) return fillFromAi(await api.voice());
+    return toast("Bu tarayıcı ses kaydını desteklemiyor");
+  }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch {
+    if (!DEMO) return toast("Mikrofon izni verilmedi");
+    label.textContent = "Anlıyorum…"; fillFromAi(await api.voice()); label.textContent = "Bas – Konuş"; return;
+  }
+  const type = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
+  rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+  const chunks = []; const started = Date.now();
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const tick = setInterval(() => { label.textContent = `Dinliyorum… ${Math.floor((Date.now() - started) / 1000)} sn · bitirmek için dokunun`; }, 250);
+  rec.onstop = async () => {
+    clearInterval(tick); stream.getTracks().forEach((t) => t.stop());
+    mic.classList.remove("rec"); mic.classList.add("busy"); mic.disabled = true;
+    label.textContent = "Anlıyorum…"; hint.textContent = "Ses yazıya çevriliyor ve form dolduruluyor.";
+    try { fillFromAi(await api.voice(new Blob(chunks, { type: rec.mimeType || "audio/webm" }))); }
+    catch (e) { toast(e.message); }
+    mic.classList.remove("busy"); mic.disabled = false; label.textContent = "Bas – Konuş"; hint.textContent = "Tekrar konuşursanız form yeniden dolar.";
+  };
+  rec.start(); mic.classList.add("rec");
+  setTimeout(() => rec?.state === "recording" && rec.stop(), 90e3);
+}
+
+function fillFromAi(out) {
+  const f = out.fields || {}, form = $("#nf");
+  const set = (name, v) => { if (v == null || v === "") return; const el = form.elements[name]; el.value = v; el.classList.remove("filled"); void el.offsetWidth; el.classList.add("filled"); };
+  if (f.pickup_local) { set("date", f.pickup_local.slice(0, 10)); set("time", f.pickup_local.slice(11, 16)); }
+  if (f.pickup) setPlace(form.querySelector('[data-place="pickup"]'), f.pickup);
+  if (f.dropoff) setPlace(form.querySelector('[data-place="dropoff"]'), f.dropoff);
+  set("customer_name", f.customer_name); set("customer_phone", f.customer_phone ? prettyPhone(f.customer_phone) : null);
+  set("passenger_count", f.passenger_count); set("flight_no", f.flight_no); set("note", f.note); set("driver_fee", f.driver_fee);
+  form.elements.driver.value = f.requested_driver_id || "";
+  $("#aiOut").innerHTML = `
+    ${out.text ? `<div class="transcript">🗣️ “${esc(out.text)}”</div>` : ""}
+    <div class="notes">
+      ${(out.missing || []).map((m) => `<div class="note miss">Eksik: ${esc(m)}</div>`).join("")}
+      ${(out.warnings || []).map((w) => `<div class="note warn">⚠️ ${esc(w)}</div>`).join("")}
+    </div>`;
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function save(form) {
+  const v = Object.fromEntries(new FormData(form));
+  const pick = form.querySelector('[data-place="pickup"]'), drop = form.querySelector('[data-place="dropoff"]');
+  const pv = pick._val || { name: v.pickup_q.trim(), lat: null, lng: null, id: null };
+  const dv = drop._val || { name: v.dropoff_q.trim(), lat: null, lng: null, id: null };
+  const pickupAt = localToIso(v.date, v.time);
+  if (new Date(pickupAt).getTime() < Date.now() - 15 * 60e3) return toast("Alış saati geçmişte kalıyor");
+  const phone = v.customer_phone ? normPhone(v.customer_phone) : null;
+  if (v.customer_phone && !phone) return toast("Telefon numarası anlaşılamadı");
+  const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(s || "");
+  const row = {
+    pickup_at: pickupAt,
+    pickup_place_id: isUuid(pv.id) ? pv.id : null, pickup_name: pv.name, pickup_lat: pv.lat ?? null, pickup_lng: pv.lng ?? null,
+    dropoff_place_id: isUuid(dv.id) ? dv.id : null, dropoff_name: dv.name, dropoff_lat: dv.lat ?? null, dropoff_lng: dv.lng ?? null,
+    customer_name: v.customer_name.trim(), customer_phone: phone,
+    passenger_count: v.passenger_count ? Number(v.passenger_count) : null,
+    flight_no: v.flight_no ? v.flight_no.toUpperCase().replace(/\s+/g, "") : null, note: v.note || null,
+    driver_fee: Number(v.driver_fee), requested_driver_id: v.driver || null,
+  };
+  const btn = $("#save"); btn.disabled = true; btn.textContent = "Gönderiliyor…";
+  try {
+    const out = await api.create(row, true);
+    toast(out.status === "atandi" ? `#${out.no} şoföre gönderildi ✅` : `#${out.no} havuza gönderildi 📣`);
+    state.range = "week"; go("list");
+  } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = "Kaydet ve WhatsApp'tan gönder"; }
+}
+
+// ───── Şoförler ─────
+async function renderDrivers() {
+  app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
+  const ds = await api.drivers();
+  const total = ds.reduce((s, d) => s + d.balance, 0);
+  app.innerHTML = `
+    <div class="stats">
+      <div class="card stat"><div class="k">Şoförlere toplam borç</div><div class="v">${TL(total)}</div></div>
+      <div class="card stat"><div class="k">Havuzdaki şoför</div><div class="v">${ds.filter((d) => d.active && d.in_pool).length}</div></div>
+    </div>
+    ${ds.map((d) => `
+      <div class="card drv ${d.active ? "" : "off"}" data-id="${d.id}" tabindex="0">
+        <div class="avatar">${esc(initials(d.full_name))}</div>
+        <div><div class="name">${esc(d.full_name)}</div>
+          <div class="sub">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""} · ${d.active ? (d.in_pool ? "Havuzda" : "Havuz dışı") : "Pasif"}</div></div>
+        <div class="bal"><b>${TL(d.balance)}</b><small>alacağı</small></div>
+      </div>`).join("")}
+    <div class="sp"></div>
+    <button class="btn block" id="addD">＋ Şoför ekle</button>`;
+  app.querySelectorAll(".drv").forEach((el) => (el.onclick = () => openDriver(ds.find((d) => d.id === el.dataset.id))));
+  $("#addD").onclick = () => editDriver(null);
+}
+
+async function openDriver(d) {
+  const ledger = await api.ledger(d.id);
+  sheet(`
+    <h2>${esc(d.full_name)}</h2>
+    <div class="muted">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""}</div>
+    <div class="stats" style="margin-top:12px">
+      <div class="card stat"><div class="k">Alacağı</div><div class="v">${TL(d.balance)}</div></div>
+      <div class="card stat"><div class="k">Tamamlanan iş</div><div class="v">${d.completed_jobs}</div></div>
+    </div>
+    <form id="payF" class="row2" style="align-items:end">
+      <label class="fl"><span>Ödeme tutarı (TL)</span><input name="amount" type="number" min="1" step="1" inputmode="decimal" required></label>
+      <button class="btn primary">Ödeme kaydet</button>
+      <label class="fl" style="grid-column:1/-1"><span>Açıklama</span><input name="note" placeholder="Elden, havale…"></label>
+    </form>
+    <h3 style="margin:18px 0 6px;font-size:15px">Hareketler</h3>
+    ${ledger.length ? `<table class="t"><thead><tr><th>Tarih</th><th>Açıklama</th><th class="n">Tutar</th></tr></thead><tbody>
+      ${ledger.map((l) => { const p = localParts(l.created_at); return `<tr><td>${p.date.slice(8)}.${p.date.slice(5, 7)} ${p.time}</td>
+        <td>${{ hakedis: "Hak ediş", odeme: "Ödeme", duzeltme: "Düzeltme" }[l.kind]}${l.note ? " · " + esc(l.note) : ""}</td>
+        <td class="n ${l.amount > 0 ? "pos" : "neg"}">${l.amount > 0 ? "+" : ""}${TL(l.amount)}</td></tr>`; }).join("")}
+    </tbody></table>` : `<p class="muted">Henüz hareket yok.</p>`}
+    <div class="actions"><button class="btn" id="edD">Bilgileri düzenle</button></div>
+  `, (el, close) => {
+    $("#payF", el).onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target); const amount = Number(fd.get("amount"));
+      if (!(amount > 0)) return;
+      if (!(await ask(`${d.full_name} için ${TL(amount)} ödeme kaydedilsin mi?`, "Ödemeyi kaydet"))) return;
+      try { await api.pay(d.id, amount, fd.get("note")); toast("Ödeme kaydedildi"); close(); renderDrivers(); } catch (err) { toast(err.message); }
+    };
+    $("#edD", el).onclick = () => { close(); editDriver(d); };
+  });
+}
+
+function editDriver(d) {
+  sheet(`
+    <h2>${d ? "Şoförü düzenle" : "Yeni şoför"}</h2>
+    <form class="f" id="dF" style="padding:12px 0">
+      <label class="fl req"><span>Ad soyad</span><input name="full_name" value="${esc(d?.full_name || "")}" required></label>
+      <label class="fl req"><span>WhatsApp numarası</span><input name="phone" type="tel" value="${esc(d ? prettyPhone(d.phone) : "")}" placeholder="0533 …" required></label>
+      <label class="fl"><span>Plaka</span><input name="plate" value="${esc(d?.plate || "")}"></label>
+      <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="in_pool" style="width:auto" ${!d || d.in_pool ? "checked" : ""}> Havuz mesajlarını alsın</label>
+      <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="active" style="width:auto" ${!d || d.active ? "checked" : ""}> Aktif</label>
+      <button class="btn primary block">Kaydet</button>
+    </form>`, (el, close) => {
+    $("#dF", el).onsubmit = async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target); const phone = normPhone(fd.get("phone"));
+      if (!phone) return toast("Numara anlaşılamadı");
+      try {
+        await api.saveDriver({ id: d?.id, full_name: fd.get("full_name").trim(), phone, plate: fd.get("plate").trim(), in_pool: !!fd.get("in_pool"), active: !!fd.get("active") });
+        toast("Kaydedildi"); close(); renderDrivers();
+      } catch (err) { toast(err.message.includes("duplicate") ? "Bu numara zaten kayıtlı" : err.message); }
+    };
+  });
+}
+
+// ───── Özet ─────
+async function renderSummary() {
+  app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
+  const t = todayLocal();
+  const [months, today, ds] = await Promise.all([api.monthly(), api.reservations(localToIso(t, "00:00"), localToIso(addDays(t, 1), "00:00")), api.drivers()]);
+  const cur = months.find((m) => String(m.month).slice(0, 7) === t.slice(0, 7)) || { completed_transfers: 0, total_driver_fees: 0 };
+  const open = today.filter((r) => ["bekliyor", "atandi", "alindi"].includes(r.status)).length;
+  const waiting = today.filter((r) => r.status === "bekliyor").length;
+  app.innerHTML = `
+    <div class="day-h">Bugün</div>
+    <div class="stats">
+      <div class="card stat"><div class="k">Bugünkü transfer</div><div class="v">${today.filter((r) => r.status !== "iptal").length}</div></div>
+      <div class="card stat"><div class="k">Devam eden</div><div class="v">${open}</div></div>
+      <div class="card stat"><div class="k">Havuzda bekleyen</div><div class="v" style="color:${waiting ? "var(--warn)" : "inherit"}">${waiting}</div></div>
+      <div class="card stat"><div class="k">Şoförlere borç</div><div class="v">${TL(ds.reduce((s, d) => s + d.balance, 0))}</div></div>
+    </div>
+    <div class="day-h">Bu ay</div>
+    <div class="stats">
+      <div class="card stat"><div class="k">Tamamlanan transfer</div><div class="v">${cur.completed_transfers}</div></div>
+      <div class="card stat"><div class="k">Toplam hak ediş</div><div class="v">${TL(cur.total_driver_fees)}</div></div>
+    </div>
+    <div class="day-h">Aylar</div>
+    <div class="card"><table class="t"><thead><tr><th>Ay</th><th class="n">Transfer</th><th class="n">Hak ediş</th></tr></thead><tbody>
+      ${months.map((m) => { const [y, mo] = String(m.month).split("-"); return `<tr><td>${AY[+mo - 1]} ${y}</td><td class="n">${m.completed_transfers}</td><td class="n">${TL(m.total_driver_fees)}</td></tr>`; }).join("") || `<tr><td colspan="3" class="muted">Henüz tamamlanan transfer yok.</td></tr>`}
+    </tbody></table></div>`;
+}
+
+boot();
+</script>
+</body>
+</html>
