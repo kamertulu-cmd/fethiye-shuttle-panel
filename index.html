@@ -159,6 +159,14 @@
   .err { color: var(--bad); font-size: 14px; }
   .muted { color: var(--muted); }
   .sp { height: 12px; }
+  .act { padding: 10px 14px; margin-bottom: 8px; display: grid; grid-template-columns: 48px 1fr; gap: 2px 10px; }
+  .act .time { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .act .who { font-weight: 600; }
+  .act .what { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+  .who-sum { padding: 10px 14px; margin-bottom: 8px; cursor: pointer; }
+  .who-sum.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .who-sum .nm { font-weight: 600; }
+  .who-sum .ct { font-size: 14px; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -174,6 +182,7 @@
     <button data-tab="list" class="on"><span class="ic">🗓️</span>Transferler</button>
     <button data-tab="new" class="new"><span class="ic">＋</span>Yeni</button>
     <button data-tab="drivers"><span class="ic">🚐</span>Şoförler</button>
+    <button data-tab="activity"><span class="ic">🕘</span>Hareketler</button>
     <button data-tab="summary"><span class="ic">📊</span>Özet</button>
   </div>
 </nav>
@@ -319,6 +328,16 @@ function demoApi() {
       if (d.id) Object.assign(drivers.find((x) => x.id === d.id), d);
       else drivers.push({ ...d, id: "d" + (drivers.length + 1) });
     },
+    async activity(from, to) {
+      const a = (min, actor_name, role, action, no, detail) => ({ at: new Date(now.getTime() - min * 6e4).toISOString(), actor_name, role, action, res_no: no, detail });
+      return [
+        a(12, "Mehmet Kaya", "sofor", "tamamladi", 1003, "1.500 TL"), a(55, "Mehmet Kaya", "sofor", "musteri_aldi", 1003),
+        a(70, "İnan", "yonetici", "onay", 1007, "→ havuz"), a(71, "İnan", "yonetici", "kayit", 1007, "Hillside Beach Club → Dalaman Havalimanı"),
+        a(72, "İnan", "yonetici", "sesli_mesaj", null, "Yarın sabah 9'da Hillside'dan Dalaman'a 2 kişi, Peter Brown, hak ediş 1500"),
+        a(130, "Ali Demir", "sofor", "is_aldi", 1006), a(200, "İnan", "yonetici", "iptal", 1002, "Çalış Plajı → Dalaman Havalimanı"),
+        a(260, "Mehmet Kaya", "sofor", "is_aldi", 1003), a(265, "İnan", "yonetici", "onay", 1003, "→ havuz"),
+      ].filter((x) => x.at >= from && x.at < to);
+    },
     async monthly() {
       const done = res.filter((r) => r.status === "tamamlandi");
       return [{ month: t.slice(0, 7) + "-01", completed_transfers: done.length, total_driver_fees: done.reduce((s, r) => s + r.driver_fee, 0) }];
@@ -386,6 +405,9 @@ async function realApi() {
       if (d.id) must(await sb.from("drivers").update(row).eq("id", d.id));
       else must(await sb.from("drivers").insert(row));
     },
+    async activity(from, to) {
+      return must(await sb.from("activity_log").select("*").gte("at", from).lt("at", to).order("at", { ascending: false }).limit(1000));
+    },
     async monthly() { return must(await sb.from("monthly_summary").select("*").order("month", { ascending: false }).limit(12)); },
     async voice(blob) { const f = new FormData(); f.append("audio", blob, "ses." + (blob.type.includes("mp4") ? "m4a" : "webm")); return fn(f, true); },
     async parseText(text) { return fn({ action: "parse_text", text }); },
@@ -395,7 +417,7 @@ async function realApi() {
 }
 
 let api;
-const state = { tab: "list", range: "today", draft: null };
+const state = { tab: "list", range: "today", draft: null, actRange: "today", actWho: "" };
 
 // ═════════════════════════ ekranlar ═════════════════════════
 const app = $("#app");
@@ -436,7 +458,7 @@ function go(tab) {
   state.tab = tab;
   document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   window.scrollTo(0, 0);
-  ({ list: renderList, new: renderNew, drivers: renderDrivers, summary: renderSummary })[tab]();
+  ({ list: renderList, new: renderNew, drivers: renderDrivers, activity: renderActivity, summary: renderSummary })[tab]();
 }
 document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 $("#logout").onclick = async () => { await api.logout(); boot(); };
@@ -783,6 +805,59 @@ function editDriver(d) {
       } catch (err) { toast(err.message.includes("duplicate") ? "Bu numara zaten kayıtlı" : err.message); }
     };
   });
+}
+
+// ───── Hareketler ─────
+const ACTIONS = {
+  sesli_mesaj: ["🎤", "sesli mesaj"], yazili_mesaj: ["💬", "yazılı mesaj"], kayit: ["📝", "kayıt"], onay: ["✅", "onay"],
+  atama: ["👤", "şoför atama"], havuz: ["🔁", "havuza gönderme"], iptal: ["❌", "iptal"],
+  is_aldi: ["🚐", "iş aldı"], musteri_aldi: ["🟢", "müşteri aldı"], tamamladi: ["🏁", "tamamladı"], komut: ["📋", "komut"],
+};
+async function renderActivity() {
+  const t = todayLocal();
+  const ranges = { today: [t, addDays(t, 1)], yesterday: [addDays(t, -1), t], week: [addDays(t, -6), addDays(t, 1)], month: [addDays(t, -29), addDays(t, 1)] };
+  const [a, b] = ranges[state.actRange];
+  app.innerHTML = `
+    <div class="seg" role="tablist">
+      ${[["today", "Bugün"], ["yesterday", "Dün"], ["week", "7 gün"], ["month", "30 gün"]]
+        .map(([k, l]) => `<button data-r="${k}" class="${state.actRange === k ? "on" : ""}">${l}</button>`).join("")}
+    </div>
+    <div id="act"><p class="empty">Yükleniyor…</p></div>`;
+  app.querySelectorAll(".seg button").forEach((x) => (x.onclick = () => { state.actRange = x.dataset.r; renderActivity(); }));
+  let rows;
+  try { rows = await api.activity(localToIso(a, "00:00"), localToIso(b, "00:00")); }
+  catch (e) { $("#act").innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return; }
+  if (!rows.length) { $("#act").innerHTML = `<p class="empty">Bu aralıkta hareket yok.</p>`; return; }
+
+  // Kişi bazında özet (tıklayınca sadece o kişinin hareketleri)
+  const people = new Map();
+  for (const r of rows) {
+    const p = people.get(r.actor_name) || { role: r.role, n: {}, last: r.at };
+    p.n[r.action] = (p.n[r.action] || 0) + 1;
+    people.set(r.actor_name, p);
+  }
+  if (state.actWho && !people.has(state.actWho)) state.actWho = "";
+  const sumHtml = [...people].sort((x, y) => (x[1].role === "sofor") - (y[1].role === "sofor") || x[0].localeCompare(y[0], "tr")).map(([name, p]) => {
+    const parts = Object.keys(ACTIONS).filter((k) => p.n[k]).map((k) => `${ACTIONS[k][0]} ${p.n[k]} ${ACTIONS[k][1]}`);
+    const last = localParts(p.last);
+    return `<div class="card who-sum ${state.actWho === name ? "on" : ""}" data-who="${esc(name)}" tabindex="0">
+      <div class="nm">${esc(name)} <span class="muted" style="font-weight:400;font-size:13px">· ${p.role === "sofor" ? "şoför" : p.role === "yonetici" ? "yönetici" : "panel"} · son: ${last.date === t ? "" : esc(dayTitle(last.date)) + " "}${last.time}</span></div>
+      <div class="ct">${parts.join(" · ")}</div></div>`;
+  }).join("");
+
+  const list = state.actWho ? rows.filter((r) => r.actor_name === state.actWho) : rows;
+  let html = `<div class="day-h">Kim ne yaptı${state.actWho ? ` — <a href="#" id="allWho">hepsini göster</a>` : ""}</div>${sumHtml}`, lastDay = "";
+  for (const r of list) {
+    const { date, time } = localParts(r.at);
+    if (date !== lastDay) { html += `<div class="day-h">${esc(dayTitle(date))}</div>`; lastDay = date; }
+    const [ic, label] = ACTIONS[r.action] || ["•", r.action];
+    html += `<div class="card act"><div class="time">${time}</div><div>
+      <div><span class="who">${esc(r.actor_name)}</span> ${ic} ${esc(label)}${r.res_no ? ` <span class="muted">#${r.res_no}</span>` : ""}</div>
+      ${r.detail ? `<div class="what">${esc(r.detail)}</div>` : ""}</div></div>`;
+  }
+  $("#act").innerHTML = html;
+  $("#act").querySelectorAll(".who-sum").forEach((el) => (el.onclick = () => { state.actWho = state.actWho === el.dataset.who ? "" : el.dataset.who; renderActivity(); }));
+  const all = $("#allWho"); if (all) all.onclick = (e) => { e.preventDefault(); state.actWho = ""; renderActivity(); };
 }
 
 // ───── Özet ─────
