@@ -197,13 +197,20 @@ const FLIGHT_TR = { Expected: "planlandığı gibi", EnRoute: "havada", Delayed:
   Arrived: "indi", Canceled: "İPTAL", CanceledUncertain: "muhtemelen iptal", Diverted: "yönlendirildi", NotFound: "bulunamadı",
   Boarding: "biniş", CheckIn: "check-in", GateClosed: "kapı kapandı", Unknown: "bilinmiyor" };
 const money = (n, c) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(Number(n || 0)) + " " + (CUR[c] || "TL");
+/** Döviz bazında bakiye: {TRY: 4500, GBP: 60} → "4.500 TL + 60 £" */
+const balText = (b) => { const p = ["TRY", "GBP", "EUR", "USD"].filter((c) => Math.abs(b[c] || 0) >= 0.005).map((c) => money(b[c], c)); return p.length ? p.join(" + ") : "0 TL"; };
+const balOf = (row) => ({ TRY: Number(row?.balance || 0), GBP: Number(row?.balance_gbp || 0), EUR: Number(row?.balance_eur || 0), USD: Number(row?.balance_usd || 0) });
+const sumBal = (list) => list.reduce((a, b) => { for (const c in b) a[c] = (a[c] || 0) + b[c]; return a; }, {});
+const fee = (r) => money(r.driver_fee, r.driver_fee_currency || "TRY");
 /** Müşteri fiyatı ve kâr (şoföre gösterilmez) */
 const priceText = (r) => {
   if (r.customer_price == null) return "";
   const c = r.customer_currency || "TRY", tl = r.customer_price_try;
   if (tl == null) return `${money(r.customer_price, c)} <small class="muted">(kur bekleniyor)</small>`;
-  const p = Number(tl) - Number(r.driver_fee);
-  return `${money(r.customer_price, c)}${c === "TRY" ? "" : ` <small class="muted">≈ ${TL(tl)}</small>`} · kâr <b style="color:${p < 0 ? "var(--danger, #c0392b)" : "inherit"}">${c === "TRY" ? "" : "≈ "}${TL(p)}</b>`;
+  const feeTl = r.driver_fee_try != null ? Number(r.driver_fee_try) : (r.driver_fee_currency || "TRY") === "TRY" ? Number(r.driver_fee) : null;
+  if (feeTl == null) return `${money(r.customer_price, c)} <small class="muted">(kur bekleniyor)</small>`;
+  const p = Math.round(Number(tl) - feeTl), approx = c === "TRY" && (r.driver_fee_currency || "TRY") === "TRY" ? "" : "≈ ";
+  return `${money(r.customer_price, c)}${c === "TRY" ? "" : ` <small class="muted">≈ ${TL(Math.round(tl))}</small>`} · kâr <b style="color:${p < 0 ? "var(--danger, #c0392b)" : "inherit"}">${approx}${TL(p)}</b>`;
 };
 const TZ = "Europe/Istanbul";
 const localParts = (d) => {
@@ -302,6 +309,7 @@ function demoApi() {
     { id: "l0", driver_id: "d1", kind: "hakedis", amount: 2200, note: "Önceki dönem", created_at: at(-6, "12:00") },
     { id: "l3", driver_id: "d1", kind: "odeme", amount: -2000, note: "Elden ödeme", created_at: at(-3, "19:00") },
     { id: "l4", driver_id: "d3", kind: "hakedis", amount: 1300, note: "Önceki dönem", created_at: at(-4, "11:00") },
+    { id: "l5", driver_id: "d1", kind: "hakedis", amount: 30, currency: "GBP", note: "Transfer #1039", created_at: at(-2, "10:00") },
   ];
   const placeList = Object.values(P).concat([{ name: "Göcek Marina", lat: null, lng: null }, { name: "Kayaköy", lat: null, lng: null }, { name: "Fethiye Otogar", lat: null, lng: null }]);
   const withDriver = (r) => ({ ...r, driver: drivers.find((d) => d.id === r.driver_id) || null });
@@ -321,7 +329,8 @@ function demoApi() {
     async drivers() {
       return drivers.map((d) => {
         const l = ledger.filter((x) => x.driver_id === d.id);
-        return { ...d, balance: l.reduce((s, x) => s + x.amount, 0), completed_jobs: l.filter((x) => x.kind === "hakedis").length };
+        const b = { TRY: 0, GBP: 0, EUR: 0, USD: 0 }; for (const x of l) b[x.currency || "TRY"] += x.amount;
+        return { ...d, balances: b, completed_jobs: l.filter((x) => x.kind === "hakedis").length };
       });
     },
     async create(row, sendNow) {
@@ -336,7 +345,12 @@ function demoApi() {
     async ledger(driverId) {
       return ledger.filter((x) => x.driver_id === driverId).sort((a, b) => b.created_at.localeCompare(a.created_at));
     },
-    async pay(driverId, amount, note) { ledger.push({ id: "l" + Math.random(), driver_id: driverId, kind: "odeme", amount: -amount, note, created_at: new Date().toISOString() }); },
+    async pay(driverId, amount, currency, target, note) {
+      const at = new Date().toISOString();
+      if (currency !== "TRY" || target === "TRY") { ledger.push({ id: "l" + Math.random(), driver_id: driverId, kind: "odeme", amount: -amount, currency, note, created_at: at }); return; }
+      const rate = 57, cur = target === "auto" ? "GBP" : target;
+      ledger.push({ id: "l" + Math.random(), driver_id: driverId, kind: "odeme", amount: -Math.round(amount / rate * 100) / 100, currency: cur, paid_amount: amount, paid_currency: "TRY", fx_rate: rate, note, created_at: at });
+    },
     async saveDriver(d) {
       if (d.id) Object.assign(drivers.find((x) => x.id === d.id), d);
       else drivers.push({ ...d, id: "d" + (drivers.length + 1) });
@@ -400,7 +414,7 @@ async function realApi() {
     async drivers() {
       const [ds, bs] = await Promise.all([sb.from("drivers").select("*").order("full_name"), sb.from("driver_balances").select("*")]);
       const bal = new Map(must(bs).map((b) => [b.driver_id, b]));
-      return must(ds).map((d) => ({ ...d, balance: Number(bal.get(d.id)?.balance || 0), completed_jobs: Number(bal.get(d.id)?.completed_jobs || 0) }));
+      return must(ds).map((d) => ({ ...d, balances: balOf(bal.get(d.id)), completed_jobs: Number(bal.get(d.id)?.completed_jobs || 0) }));
     },
     async create(row, sendNow) {
       const [r] = must(await sb.from("reservations").insert({ ...row, status: "taslak", source: "panel", created_by: adminId }).select());
@@ -414,7 +428,9 @@ async function realApi() {
     async ledger(driverId) {
       return must(await sb.from("ledger_entries").select("*").eq("driver_id", driverId).order("created_at", { ascending: false }).limit(200));
     },
-    async pay(driverId, amount, note) { must(await sb.rpc("record_payment", { p_driver: driverId, p_amount: amount, p_note: note || null })); },
+    async pay(driverId, amount, currency, target, note) {
+      return must(await sb.rpc("pay_driver", { p_driver: driverId, p_amount: amount, p_currency: currency, p_target: target, p_note: note || null }));
+    },
     async saveDriver(d) {
       const row = { full_name: d.full_name, phone: d.phone, plate: d.plate || null, in_pool: d.in_pool, active: d.active };
       if (d.id) must(await sb.from("drivers").update(row).eq("id", d.id));
@@ -511,7 +527,7 @@ async function renderList() {
             <span class="chip st-${r.status}">${STATUS[r.status]}</span>
             <span>👤 ${esc(r.customer_name)}${r.passenger_count ? ` · ${r.passenger_count} kişi` : ""}</span>
             <span>🚐 ${esc(r.driver?.full_name || (r.status === "bekliyor" ? "Havuzda bekliyor" : "—"))}</span>
-            <span>💰 ${TL(r.driver_fee)}${r.customer_price != null ? ` · 💵 ${money(r.customer_price, r.customer_currency)}` : ""}</span>
+            <span>💰 ${fee(r)}${r.customer_price != null ? ` · 💵 ${money(r.customer_price, r.customer_currency)}` : ""}</span>
           </div>
         </div>
       </div>`;
@@ -535,7 +551,7 @@ async function openReservation(r) {
       ${r.passenger_count ? `<dt>Kişi</dt><dd>${r.passenger_count}</dd>` : ""}
       ${r.flight_no ? `<dt>Uçuş</dt><dd>${esc(r.flight_no)}${r.flight_status ? ` · ${esc(FLIGHT_TR[r.flight_status] || r.flight_status)}` : ""}${r.flight_eta ? ` · tahmini iniş <b>${localParts(r.flight_eta).time}</b>` : ""}</dd>` : ""}
       ${r.note ? `<dt>Not</dt><dd>${esc(r.note)}</dd>` : ""}
-      <dt>Hak ediş</dt><dd><b>${TL(r.driver_fee)}</b></dd>
+      <dt>Hak ediş</dt><dd><b>${fee(r)}</b></dd>
       <dt>Müşteri fiyatı</dt><dd>${priceText(r) || '<span class="muted">girilmedi</span>'}</dd>
       <dt>Şoför</dt><dd>${esc(r.driver?.full_name || "—")}</dd>
       <dt>Kaynak</dt><dd>${{ panel: "Panel", whatsapp_ses: "WhatsApp sesli mesaj", whatsapp_yazi: "WhatsApp yazı" }[r.source] || r.source}</dd>
@@ -552,7 +568,7 @@ async function openReservation(r) {
         <b>${r.status === "atandi" ? "Havuza geri gönder" : "Fiyatı güncelleyip havuza tekrar gönder"}</b>
         <small class="muted">${r.status === "atandi" ? `${esc(r.driver?.full_name || "Şoför")} işi bırakır, ona "sizden alındı" mesajı gider; diğer şoförlere yeni fiyatla "Kabul Et" gider.` : "Havuzdaki tüm şoförlere yeni fiyatla tekrar mesaj gider."}</small>
         <div class="row2" style="align-items:end">
-          <label class="fl"><span>Yeni hak ediş (TL)</span><input id="rpFee" type="number" min="0" step="10" inputmode="decimal" value="${r.driver_fee}"></label>
+          <label class="fl"><span>Yeni hak ediş (${CUR[r.driver_fee_currency || "TRY"]})</span><input id="rpFee" type="number" min="0" step="10" inputmode="decimal" value="${r.driver_fee}"></label>
           <button class="btn" id="rpBtn">🔁 Havuza gönder</button>
         </div>
       </div>` : ""}
@@ -613,7 +629,8 @@ async function renderNew() {
       </div>
       <div class="row2">
         <label class="fl"><span>Uçuş kodu</span><input name="flight_no" placeholder="TK2554"></label>
-        <label class="fl req"><span>Şoför hak edişi (TL)</span><input name="driver_fee" type="number" min="0" step="10" inputmode="decimal" required></label>
+        <label class="fl req"><span>Şoför hak edişi</span><span style="display:flex;gap:6px"><input name="driver_fee" type="number" min="0" step="1" inputmode="decimal" required style="flex:1">
+          <select name="driver_fee_currency" style="width:84px"><option value="TRY">TL</option><option value="GBP">£</option><option value="EUR">€</option><option value="USD">$</option></select></span></label>
       </div>
       <div class="row2">
         <label class="fl"><span>Müşteri fiyatı <small>(şoföre gitmez)</small></span><input name="customer_price" type="number" min="0" step="1" inputmode="decimal" placeholder="Kâr için"></label>
@@ -717,7 +734,7 @@ function fillFromAi(out) {
   if (f.pickup) setPlace(form.querySelector('[data-place="pickup"]'), f.pickup);
   if (f.dropoff) setPlace(form.querySelector('[data-place="dropoff"]'), f.dropoff);
   set("customer_name", f.customer_name); set("customer_phone", f.customer_phone ? prettyPhone(f.customer_phone) : null);
-  set("passenger_count", f.passenger_count); set("flight_no", f.flight_no); set("note", f.note); set("driver_fee", f.driver_fee);
+  set("passenger_count", f.passenger_count); set("flight_no", f.flight_no); set("note", f.note); set("driver_fee", f.driver_fee); if (f.driver_fee_currency) form.elements.driver_fee_currency.value = f.driver_fee_currency;
   set("customer_price", f.customer_price); if (f.customer_currency) form.elements.customer_currency.value = f.customer_currency;
   form.elements.driver.value = f.requested_driver_id || "";
   $("#aiOut").innerHTML = `
@@ -746,7 +763,7 @@ async function save(form) {
     customer_name: v.customer_name.trim(), customer_phone: phone,
     passenger_count: v.passenger_count ? Number(v.passenger_count) : null,
     flight_no: v.flight_no ? v.flight_no.toUpperCase().replace(/\s+/g, "") : null, note: v.note || null,
-    driver_fee: Number(v.driver_fee), requested_driver_id: v.driver || null,
+    driver_fee: Number(v.driver_fee), driver_fee_currency: v.driver_fee_currency || "TRY", requested_driver_id: v.driver || null,
     customer_price: v.customer_price !== "" && v.customer_price != null ? Number(v.customer_price) : null,
     customer_currency: v.customer_currency || "TRY",
   };
@@ -762,10 +779,10 @@ async function save(form) {
 async function renderDrivers() {
   app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
   const ds = await api.drivers();
-  const total = ds.reduce((s, d) => s + d.balance, 0);
+  const total = sumBal(ds.map((d) => d.balances));
   app.innerHTML = `
     <div class="stats">
-      <div class="card stat"><div class="k">Şoförlere toplam borç</div><div class="v">${TL(total)}</div></div>
+      <div class="card stat"><div class="k">Şoförlere toplam borç</div><div class="v" style="font-size:18px">${balText(total)}</div></div>
       <div class="card stat"><div class="k">Havuzdaki şoför</div><div class="v">${ds.filter((d) => d.active && d.in_pool).length}</div></div>
     </div>
     ${ds.map((d) => `
@@ -773,7 +790,7 @@ async function renderDrivers() {
         <div class="avatar">${esc(initials(d.full_name))}</div>
         <div><div class="name">${esc(d.full_name)}</div>
           <div class="sub">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""} · ${d.active ? (d.in_pool ? "Havuzda" : "Havuz dışı") : "Pasif"}</div></div>
-        <div class="bal"><b>${TL(d.balance)}</b><small>alacağı</small></div>
+        <div class="bal"><b>${balText(d.balances)}</b><small>alacağı</small></div>
       </div>`).join("")}
     <div class="sp"></div>
     <button class="btn block" id="addD">＋ Şoför ekle</button>`;
@@ -787,29 +804,38 @@ async function openDriver(d) {
     <h2>${esc(d.full_name)}</h2>
     <div class="muted">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""}</div>
     <div class="stats" style="margin-top:12px">
-      <div class="card stat"><div class="k">Alacağı</div><div class="v">${TL(d.balance)}</div></div>
+      <div class="card stat"><div class="k">Alacağı</div><div class="v" style="font-size:18px">${balText(d.balances)}</div></div>
       <div class="card stat"><div class="k">Tamamlanan iş</div><div class="v">${d.completed_jobs}</div></div>
     </div>
     <form id="payF" class="row2" style="align-items:end">
-      <label class="fl"><span>Ödeme tutarı (TL)</span><input name="amount" type="number" min="1" step="1" inputmode="decimal" required></label>
+      <label class="fl"><span>Ödeme tutarı</span><span style="display:flex;gap:6px"><input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required style="flex:1">
+        <select name="currency" style="width:84px"><option value="TRY">TL</option><option value="GBP">£</option><option value="EUR">€</option><option value="USD">$</option></select></span></label>
       <button class="btn primary">Ödeme kaydet</button>
+      <label class="fl" id="tgtL" style="grid-column:1/-1"><span>TL ödeme hangi alacaktan düşsün?</span><select name="target">
+        <option value="auto">Otomatik: önce TL, artanı döviz alacağa (kur −1)</option><option value="TRY">Sadece TL alacak</option>
+        <option value="GBP">£ alacak (kur tam sayı −1)</option><option value="EUR">€ alacak (kur tam sayı −1)</option><option value="USD">$ alacak (kur tam sayı −1)</option>
+      </select></label>
       <label class="fl" style="grid-column:1/-1"><span>Açıklama</span><input name="note" placeholder="Elden, havale…"></label>
     </form>
     <h3 style="margin:18px 0 6px;font-size:15px">Hareketler</h3>
     ${ledger.length ? `<table class="t"><thead><tr><th>Tarih</th><th>Açıklama</th><th class="n">Tutar</th></tr></thead><tbody>
       ${ledger.map((l) => { const p = localParts(l.created_at); return `<tr><td>${p.date.slice(8)}.${p.date.slice(5, 7)} ${p.time}</td>
         <td>${{ hakedis: "Hak ediş", odeme: "Ödeme", duzeltme: "Düzeltme" }[l.kind]}${l.note ? " · " + esc(l.note) : ""}</td>
-        <td class="n ${l.amount > 0 ? "pos" : "neg"}">${l.amount > 0 ? "+" : ""}${TL(l.amount)}</td></tr>`; }).join("")}
+        <td class="n ${l.amount > 0 ? "pos" : "neg"}">${l.amount > 0 ? "+" : ""}${money(l.amount, l.currency || "TRY")}${l.paid_amount != null && l.paid_currency && l.paid_currency !== l.currency ? `<br><small class="muted">${money(l.paid_amount, l.paid_currency)} · kur ${l.fx_rate}</small>` : ""}</td></tr>`; }).join("")}
     </tbody></table>` : `<p class="muted">Henüz hareket yok.</p>`}
     <div class="actions"><button class="btn" id="edD">Bilgileri düzenle</button></div>
   `, (el, close) => {
     $("#payF", el).onsubmit = async (e) => {
       e.preventDefault();
-      const fd = new FormData(e.target); const amount = Number(fd.get("amount"));
+      const fd = new FormData(e.target); const amount = Number(fd.get("amount")), cur = fd.get("currency"), tgt = cur === "TRY" ? fd.get("target") : cur;
       if (!(amount > 0)) return;
-      if (!(await ask(`${d.full_name} için ${TL(amount)} ödeme kaydedilsin mi?`, "Ödemeyi kaydet"))) return;
-      try { await api.pay(d.id, amount, fd.get("note")); toast("Ödeme kaydedildi"); close(); renderDrivers(); } catch (err) { toast(err.message); }
+      const how = cur !== "TRY" ? `${money(amount, cur)} elden, ${CUR[cur]} alacaktan düşülecek`
+        : tgt === "auto" ? `${TL(amount)}: önce TL alacak, artanı döviz alacağa (kur tam sayı −1)` : tgt === "TRY" ? `${TL(amount)} TL alacaktan` : `${TL(amount)} → ${CUR[tgt]} alacağa (kur tam sayı −1)`;
+      if (!(await ask(`${d.full_name}: ${how}. Kaydedilsin mi?`, "Ödemeyi kaydet"))) return;
+      try { await api.pay(d.id, amount, cur, tgt, fd.get("note")); toast("Ödeme kaydedildi"); close(); renderDrivers(); }
+      catch (err) { toast(err.message.includes("KUR_YOK") ? "Döviz kuru henüz yok, biraz sonra deneyin" : err.message); }
     };
+    $("#payF select[name=currency]", el).onchange = (ev) => { $("#tgtL", el).style.display = ev.target.value === "TRY" ? "" : "none"; };
     $("#edD", el).onclick = () => { close(); editDriver(d); };
   });
 }
@@ -904,7 +930,7 @@ async function renderSummary() {
       <div class="card stat"><div class="k">Bugünkü transfer</div><div class="v">${today.filter((r) => r.status !== "iptal").length}</div></div>
       <div class="card stat"><div class="k">Devam eden</div><div class="v">${open}</div></div>
       <div class="card stat"><div class="k">Havuzda bekleyen</div><div class="v" style="color:${waiting ? "var(--warn)" : "inherit"}">${waiting}</div></div>
-      <div class="card stat"><div class="k">Şoförlere borç</div><div class="v">${TL(ds.reduce((s, d) => s + d.balance, 0))}</div></div>
+      <div class="card stat"><div class="k">Şoförlere borç</div><div class="v" style="font-size:18px">${balText(sumBal(ds.map((d) => d.balances)))}</div></div>
     </div>
     <div class="day-h">Bu ay</div>
     <div class="stats">
