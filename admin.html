@@ -178,6 +178,7 @@ function demoApi() {
       usage.push({ company_id: "c" + firms.length, name: b.company, month: m0, transfers: 0, usd: 0, paid: false });
       return { ok: true, email: b.email, password: "Demo7kPq2xRt" }; },
     async add_admin(b) { return { ok: true, email: b.email || null, password: b.email ? "Demo3mWn8vLz" : null }; },
+    async create_login(b) { return { ok: true, email: b.email, password: "Demo5rKx7pWa" }; },
     async reset_password() { return { ok: true, email: "ornek@firma.com", password: "Demo9hTc4bNs" }; },
     async update_company(b) { const f = firms.find((x) => x.id === b.company_id); Object.assign(f, Object.fromEntries(Object.entries(b).filter(([k]) => ["name", "fee_usd", "note", "active"].includes(k)))); return { ok: true }; },
     async mark_paid(b) { const u = usage.find((x) => x.company_id === b.company_id && x.month === b.month); u.paid = true; u.paid_try = b.paid_try; return { ok: true }; },
@@ -207,7 +208,7 @@ async function realApi() {
     return json;
   }
   const api = { sb };
-  for (const a of ["me", "overview", "usage", "company", "open_account", "add_admin", "reset_password", "update_company", "mark_paid", "unmark_paid", "system"]) {
+  for (const a of ["me", "overview", "usage", "company", "open_account", "add_admin", "create_login", "reset_password", "update_company", "mark_paid", "unmark_paid", "system"]) {
     api[a] = (body) => call(a, typeof body === "string" ? { company_id: body } : body);
   }
   api.session = async () => (await sb.auth.getSession()).data.session;
@@ -359,7 +360,7 @@ async function firmDetail(id) {
     <div class="card">${d.admins.map((a) => `<div class="pad row" style="border-bottom:1px solid var(--line)">
       <div class="grow"><b>${esc(a.full_name)}</b> ${a.is_owner ? `<span class="chip info">Ana kişi</span>` : ""}
         <div class="small muted">${esc(phone(a.phone))} · ${a.has_login ? esc(a.email || "panel girişi var") : "panel girişi yok"}</div></div>
-      ${a.has_login ? `<button class="btn sm" data-reset="${a.id}">Şifre sıfırla</button>` : ""}
+      ${a.has_login ? `<button class="btn sm" data-reset="${a.id}">Şifre sıfırla</button>` : `<button class="btn sm" data-login="${a.id}">Panel girişi aç</button>`}
     </div>`).join("")}
       <form id="af" class="pad" style="display:flex;flex-direction:column;gap:10px">
         <div class="small muted">Yönetici ekle (aynı firmaya ikinci kişi). E-posta girilirse panel girişi de açılır.</div>
@@ -398,6 +399,12 @@ async function firmDetail(id) {
         if (r.password) { const out = document.querySelector(".sheet #credOut"); out.innerHTML = credBox(r, "Yeni yöneticinin giriş bilgileri"); wireCopy(out); }
       } catch (er) { toast(er.message); }
     };
+    el.querySelectorAll("[data-login]").forEach((b) => b.onclick = async () => {
+      const email = prompt("Panel girişi için e-posta adresi:");
+      if (!email) return;
+      try { const r = await api.create_login({ admin_id: b.dataset.login, email: email.trim() }); const out = $("#credOut", el); out.innerHTML = credBox(r, "Panel giriş bilgileri"); wireCopy(out); }
+      catch (er) { toast(er.message); }
+    });
     el.querySelectorAll("[data-reset]").forEach((b) => b.onclick = async () => {
       if (!confirm("Bu yöneticinin şifresi sıfırlansın mı? Eski şifre çalışmaz.")) return;
       try { const r = await api.reset_password({ admin_id: b.dataset.reset }); const out = $("#credOut", el); out.innerHTML = credBox(r, "Yeni geçici şifre"); wireCopy(out); }
