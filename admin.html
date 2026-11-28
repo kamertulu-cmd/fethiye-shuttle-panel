@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5f73">
+<meta name="robots" content="noindex">
+<title>Fethiye Shuttle – Sistem Yönetimi</title>
+<script>
+  // Kurulumda doldurulur (panelle aynı değerler). Boşsa sayfa örnek verilerle (DEMO) açılır.
+  window.SHUTTLE_CONFIG = {
+    supabaseUrl: "https://zmdomdgpismfydtlmhyh.supabase.co",
+    supabaseAnonKey: "sb_publishable_vuj8miosH4AKN5jjyCiGLA_T6NHVUSZ", // tarayıcıya açık (public) anahtar; veriyi RLS korur
+  };
+</script>
+<style>
+  :root {
+    --bg: #f3f6f7; --card: #ffffff; --ink: #14232b; --muted: #5d6f78; --line: #dde5e8;
+    --accent: #0b5f73; --accent-ink: #ffffff; --accent-soft: #e2f0f3;
+    --ok: #1d7a46; --ok-soft: #e3f3ea; --warn: #9a6200; --warn-soft: #fdf1dc;
+    --bad: #b3261e; --bad-soft: #fbe7e5; --info: #3157a5; --info-soft: #e7edfa;
+    --radius: 14px; --shadow: 0 1px 2px rgba(16,40,50,.06), 0 4px 14px rgba(16,40,50,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e171b; --card: #16232a; --ink: #e6eef1; --muted: #93a6ae; --line: #26363e;
+      --accent: #3fb3c9; --accent-ink: #062a33; --accent-soft: #173a43;
+      --ok: #5fcf8f; --ok-soft: #173326; --warn: #f0b860; --warn-soft: #3a2c12;
+      --bad: #f08a80; --bad-soft: #3d1c1a; --info: #8fb0f5; --info-soft: #1c2944; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 18px 60px; }
+  header.top { max-width: 1100px; margin: 0 auto; padding: 18px 18px 6px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header.top h1 { font-size: 19px; margin: 0; letter-spacing: -.01em; }
+  header.top .sub { color: var(--muted); font-size: 13px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; }
+  .grow { flex: 1; }
+  .tabs { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+  .tabs button { border: 0; background: none; padding: 7px 14px; border-radius: 9px; cursor: pointer; color: var(--muted); font-weight: 600; }
+  .tabs button.on { background: var(--accent); color: var(--accent-ink); }
+  .link-btn { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 6px; }
+  .badge { font-size: 12px; padding: 3px 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .pad { padding: 16px 18px; }
+  h2 { font-size: 17px; margin: 22px 0 10px; letter-spacing: -.01em; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 14px 0 4px; }
+  .stat { padding: 14px 16px; }
+  .stat .k { font-size: 12.5px; color: var(--muted); }
+  .stat .v { font-size: 24px; font-weight: 750; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .stat .s { font-size: 12.5px; color: var(--muted); }
+
+  table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.t th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 650;
+    padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.t td { padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.t tr:last-child td { border-bottom: 0; }
+  table.t tr.click { cursor: pointer; } table.t tr.click:hover td { background: var(--accent-soft); }
+  .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .muted { color: var(--muted); } .small { font-size: 12.5px; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 650; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); } .chip.bad { background: var(--bad-soft); color: var(--bad); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); } .chip.info { background: var(--info-soft); color: var(--info); }
+  .chip.mute { background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.danger { color: var(--bad); border-color: var(--bad-soft); }
+  .btn.sm { padding: 5px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  label.fl { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); flex: 1; min-width: 200px; }
+  label.fl.req span::after { content: " *"; color: var(--bad); }
+  input, select, textarea { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 9px 11px; color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid2 > input, .grid2 input { min-width: 0; width: 100%; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } .hide-sm { display: none; } }
+
+  .bar { height: 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); }
+  .bar i.warn { background: var(--warn); } .bar i.bad { background: var(--bad); }
+
+  .sheet-bg { position: fixed; inset: 0; background: rgba(10,25,30,.45); z-index: 20; display: flex; justify-content: flex-end; }
+  .sheet { width: min(560px, 100%); height: 100%; overflow-y: auto; background: var(--bg); padding: 20px 22px 40px; box-shadow: -10px 0 40px rgba(0,0,0,.2); }
+  .sheet h3 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.01em; }
+  .sheet .close { float: right; }
+  .cred { background: var(--ok-soft); border: 1px solid var(--ok); border-radius: 12px; padding: 14px 16px; margin-top: 12px; }
+  .cred code { font-size: 16px; font-weight: 700; background: var(--card); padding: 2px 8px; border-radius: 6px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px;
+    border-radius: 10px; z-index: 50; font-size: 14px; }
+  .empty { color: var(--muted); text-align: center; padding: 30px; }
+  .login { max-width: 380px; margin: 12vh auto; }
+  .login form { display: flex; flex-direction: column; gap: 12px; }
+</style>
+</head>
+<body>
+<header class="top" id="top" hidden>
+  <div class="logo">FS</div>
+  <div><h1>Sistem Yönetimi</h1><div class="sub" id="who"></div></div>
+  <span class="badge" id="demoBadge" hidden>DEMO</span>
+  <div class="grow"></div>
+  <div class="tabs" id="tabs">
+    <button data-tab="firms" class="on">Firmalar</button>
+    <button data-tab="billing">Ücretler</button>
+    <button data-tab="system">Sistem</button>
+  </div>
+  <button class="link-btn" id="logout">Çıkış</button>
+</header>
+<main class="wrap" id="app"></main>
+
+<script type="module">
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const nf = (n, d = 0) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: d, minimumFractionDigits: d }).format(Number(n || 0));
+const TL = (n) => nf(n) + " TL";
+const USD = (n) => "$" + nf(n, Number(n) % 1 ? 2 : 0);
+const AY = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const monthName = (m) => { const [y, mo] = String(m).slice(0, 7).split("-"); return `${AY[+mo - 1]} ${y}`; };
+const ago = (d) => {
+  if (!d) return "—";
+  const s = (Date.now() - new Date(d).getTime()) / 1000;
+  if (s < 90) return "az önce"; if (s < 3600) return `${Math.round(s / 60)} dk önce`;
+  if (s < 86400) return `${Math.round(s / 3600)} saat önce`; return `${Math.round(s / 86400)} gün önce`;
+};
+const dt = (d) => d ? new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(new Date(d)) : "—";
+const phone = (p) => p && p.startsWith("90") && p.length === 12 ? `0${p.slice(2, 5)} ${p.slice(5, 8)} ${p.slice(8, 10)} ${p.slice(10)}` : (p || "");
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.append(t); setTimeout(() => t.remove(), 2800); }
+function sheet(html, onMount) {
+  const bg = document.createElement("div"); bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet" role="dialog"><button class="btn sm close" data-x>Kapat</button>${html}</div>`;
+  const close = () => bg.remove();
+  bg.addEventListener("click", (e) => { if (e.target === bg || e.target.dataset.x !== undefined) close(); });
+  document.body.append(bg);
+  onMount?.(bg.firstElementChild, close);
+  return close;
+}
+const copy = async (t) => { try { await navigator.clipboard.writeText(t); toast("Kopyalandı"); } catch { toast("Kopyalanamadı"); } };
+
+// ═════════════ veri katmanı ═════════════
+const CFG = window.SHUTTLE_CONFIG || {};
+const DEMO = !CFG.supabaseUrl || !CFG.supabaseAnonKey;
+const PANEL_URL = new URL("./", location.href).href;
+
+function demoApi() {
+  const m0 = new Date().toISOString().slice(0, 7) + "-01";
+  const prev = (k) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return d.toISOString().slice(0, 7) + "-01"; };
+  const firms = [
+    { id: "c1", name: "İnan Turizm", active: true, fee_usd: 1, note: null, created_at: "2026-11-26", owner: "İnan Özüdoğru", owner_phone: "905466797836", admins: 2, drivers: 4, last_activity: new Date(Date.now() - 36e5).toISOString(), open_jobs: 5 },
+    { id: "c2", name: "Göcek Transfer", active: true, fee_usd: 1, note: "Deneme ayı", created_at: "2026-11-28", owner: "Selin Aydın", owner_phone: "905321112233", admins: 1, drivers: 2, last_activity: null, open_jobs: 0 },
+  ];
+  const usage = [
+    { company_id: "c1", name: "İnan Turizm", month: m0, transfers: 38, usd: 38, paid: false },
+    { company_id: "c2", name: "Göcek Transfer", month: m0, transfers: 0, usd: 0, paid: false },
+    { company_id: "c1", name: "İnan Turizm", month: prev(1), transfers: 0, usd: 0, paid: false },
+    { company_id: "c2", name: "Göcek Transfer", month: prev(1), transfers: 0, usd: 0, paid: false },
+  ];
+  return {
+    async me() { return { name: "Kamer (demo)" }; },
+    async overview() {
+      return { usd_rate: 42.1, month: m0, companies: firms.map((f) => {
+        const u = usage.find((x) => x.company_id === f.id && x.month === m0);
+        return { ...f, this_month: { transfers: u.transfers, usd: u.usd }, unpaid: { months: 0, usd: 0 } };
+      }) };
+    },
+    async usage() { return { usd_rate: 42.1, rows: usage }; },
+    async company(id) {
+      const c = firms.find((f) => f.id === id);
+      return { company: c, admins: [{ id: "a1", full_name: c.owner, phone: c.owner_phone, is_owner: true, email: "ornek@firma.com", has_login: true }],
+        drivers: [{ full_name: "Mehmet Kaya", phone: "905330000001", active: true, in_pool: true, jobs: 12 }], stats: { total: 40, done: 38, open: c.open_jobs } };
+    },
+    async open_account(b) { firms.push({ id: "c" + (firms.length + 1), name: b.company, active: true, fee_usd: Number(b.fee_usd || 1), owner: b.full_name, owner_phone: b.phone, admins: 1, drivers: 0, created_at: new Date().toISOString(), open_jobs: 0 });
+      usage.push({ company_id: "c" + firms.length, name: b.company, month: m0, transfers: 0, usd: 0, paid: false });
+      return { ok: true, email: b.email, password: "Demo7kPq2xRt" }; },
+    async add_admin(b) { return { ok: true, email: b.email || null, password: b.email ? "Demo3mWn8vLz" : null }; },
+    async reset_password() { return { ok: true, email: "ornek@firma.com", password: "Demo9hTc4bNs" }; },
+    async update_company(b) { const f = firms.find((x) => x.id === b.company_id); Object.assign(f, Object.fromEntries(Object.entries(b).filter(([k]) => ["name", "fee_usd", "note", "active"].includes(k)))); return { ok: true }; },
+    async mark_paid(b) { const u = usage.find((x) => x.company_id === b.company_id && x.month === b.month); u.paid = true; u.paid_try = b.paid_try; return { ok: true }; },
+    async unmark_paid(b) { const u = usage.find((x) => x.company_id === b.company_id && x.month === b.month); u.paid = false; return { ok: true }; },
+    async system() {
+      return { channel: "telegram", whatsapp_configured: false, ai: { primary: "gemini", groq: true, queue: { pending: 0, failed_7d: 0, done_7d: 3 }, failures: [] },
+        flights: [{ name: "aerodatabox", limit: 190, used: 4, configured: true }, { name: "flightera", limit: 950, used: 1, configured: true }, { name: "airlabs", limit: 950, used: 1, configured: true }, { name: "aviationstack", limit: 95, used: 0, configured: false }],
+        cron: [{ status_code: 200, content: '{"reminders":0}', created: new Date().toISOString() }],
+        fx: [{ currency: "EUR", rate: 48.9, day: new Date().toISOString().slice(0, 10) }, { currency: "GBP", rate: 56.2, day: new Date().toISOString().slice(0, 10) }, { currency: "USD", rate: 42.1, day: new Date().toISOString().slice(0, 10) }],
+        counts: { companies: 2, drivers: 6, res_24h: 3, msgs_in_24h: 14, telegram_linked: 5 } };
+    },
+  };
+}
+
+async function realApi() {
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  async function call(action, body = {}) {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(`${CFG.supabaseUrl}/functions/v1/shuttle/platform`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${session?.access_token}`, apikey: CFG.supabaseAnonKey },
+      body: JSON.stringify({ action, ...body }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error || `Hata ${res.status}`);
+    return json;
+  }
+  const api = { sb };
+  for (const a of ["me", "overview", "usage", "company", "open_account", "add_admin", "reset_password", "update_company", "mark_paid", "unmark_paid", "system"]) {
+    api[a] = (body) => call(a, typeof body === "string" ? { company_id: body } : body);
+  }
+  api.session = async () => (await sb.auth.getSession()).data.session;
+  api.login = async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error("E-posta veya şifre hatalı"); };
+  api.logout = () => sb.auth.signOut();
+  return api;
+}
+
+let api;
+const app = $("#app");
+let tab = "firms";
+
+async function boot() {
+  api = DEMO ? demoApi() : await realApi();
+  $("#demoBadge").hidden = !DEMO;
+  if (!DEMO && !(await api.session())) return renderLogin();
+  try {
+    const me = await api.me();
+    $("#who").textContent = me.name;
+  } catch (e) {
+    if (!DEMO) { await api.logout(); return renderLogin(e.message === "Yetkiniz yok" ? "Bu hesabın sistem yönetimi yetkisi yok." : e.message); }
+  }
+  $("#top").hidden = false;
+  render();
+}
+
+function renderLogin(err = "") {
+  $("#top").hidden = true;
+  app.innerHTML = `<div class="login card pad">
+    <div class="row" style="margin-bottom:10px"><div class="logo">FS</div><h1 style="font-size:19px;margin:0">Sistem Yönetimi</h1></div>
+    <form id="lf">
+      <label class="fl"><span>E-posta</span><input type="email" name="email" autocomplete="username" required></label>
+      <label class="fl"><span>Şifre</span><input type="password" name="password" autocomplete="current-password" required></label>
+      ${err ? `<div class="chip bad" style="white-space:normal">${esc(err)}</div>` : ""}
+      <button class="btn primary">Giriş yap</button>
+    </form></div>`;
+  $("#lf").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try { await api.login(f.email.value.trim(), f.password.value); boot(); }
+    catch (er) { renderLogin(er.message); }
+  };
+}
+
+$("#logout").onclick = async () => { if (!DEMO) await api.logout(); location.reload(); };
+$("#tabs").onclick = (e) => {
+  const b = e.target.closest("button[data-tab]"); if (!b) return;
+  tab = b.dataset.tab; [...$("#tabs").children].forEach((x) => x.classList.toggle("on", x === b)); render();
+};
+
+function render() {
+  app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
+  const f = { firms: renderFirms, billing: renderBilling, system: renderSystem }[tab];
+  f().catch((e) => { app.innerHTML = `<p class="empty">⚠️ ${esc(e.message)}</p>`; });
+}
+
+// ═════════════ Firmalar ═════════════
+async function renderFirms() {
+  const o = await api.overview();
+  const cs = o.companies;
+  const act = cs.filter((c) => c.active);
+  const sumT = cs.reduce((a, c) => a + c.this_month.transfers, 0), sumU = cs.reduce((a, c) => a + c.this_month.usd, 0);
+  const unpaid = cs.reduce((a, c) => a + c.unpaid.usd, 0);
+  app.innerHTML = `
+    <div class="stats">
+      <div class="card stat"><div class="k">Aktif firma</div><div class="v">${act.length}</div><div class="s">${cs.length - act.length ? `${cs.length - act.length} durdurulmuş` : "hepsi aktif"}</div></div>
+      <div class="card stat"><div class="k">${esc(monthName(o.month))} transfer</div><div class="v">${nf(sumT)}</div><div class="s">tamamlanan</div></div>
+      <div class="card stat"><div class="k">Bu ay kazanç</div><div class="v">${USD(sumU)}</div><div class="s">${o.usd_rate ? `≈ ${TL(sumU * o.usd_rate)} (1$ = ${nf(o.usd_rate, 2)} TL)` : "kur yok"}</div></div>
+      <div class="card stat"><div class="k">Ödenmemiş (geçmiş aylar)</div><div class="v" style="color:${unpaid ? "var(--warn)" : "inherit"}">${USD(unpaid)}</div><div class="s">${unpaid ? "Ücretler sekmesinden işaretleyin" : "borç yok"}</div></div>
+    </div>
+    <div class="row" style="margin:22px 0 10px"><h2 style="margin:0" class="grow">Firmalar</h2><button class="btn primary" id="newFirm">＋ Yeni firma aç</button></div>
+    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr>
+      <th>Firma</th><th class="hide-sm">Ana kişi</th><th class="n">Şoför</th><th class="n">Bu ay</th><th class="n">Ücret</th><th>Durum</th><th class="hide-sm">Son hareket</th>
+    </tr></thead><tbody>
+    ${cs.map((c) => `<tr class="click" data-id="${c.id}">
+      <td><b>${c.name ? esc(c.name) : `<span style="color:var(--warn)">Adsız firma</span>`}</b>${c.note ? `<div class="small muted">${esc(c.note)}</div>` : ""}</td>
+      <td class="hide-sm">${esc(c.owner || "—")}<div class="small muted">${esc(phone(c.owner_phone))}</div></td>
+      <td class="n">${c.drivers}</td>
+      <td class="n">${c.this_month.transfers} iş<div class="small muted">${USD(c.this_month.usd)}</div></td>
+      <td class="n">${USD(c.fee_usd)}/iş</td>
+      <td>${c.active ? `<span class="chip ok">Aktif</span>` : `<span class="chip bad">Durduruldu</span>`}
+          ${c.unpaid.months ? ` <span class="chip warn">${c.unpaid.months} ay ödenmedi</span>` : ""}</td>
+      <td class="hide-sm small muted">${ago(c.last_activity)}</td>
+    </tr>`).join("") || `<tr><td colspan="7" class="empty">Henüz firma yok.</td></tr>`}
+    </tbody></table></div>
+    <p class="small muted">Firma panel adresi: <a href="${PANEL_URL}" target="_blank">${esc(PANEL_URL)}</a></p>`;
+  $("#newFirm").onclick = newFirm;
+  app.querySelectorAll("tr[data-id]").forEach((tr) => tr.onclick = () => firmDetail(tr.dataset.id));
+}
+
+function credBox(r, title) {
+  if (!r.password) return "";
+  const text = `Panel: ${PANEL_URL}\nE-posta: ${r.email}\nŞifre: ${r.password}`;
+  return `<div class="cred"><b>${esc(title)}</b>
+    <div style="margin:8px 0">E-posta: <code>${esc(r.email)}</code><br>Geçici şifre: <code>${esc(r.password)}</code></div>
+    <div class="small">Bu şifre sadece şimdi gösterilir. Kişiye iletin; panelde Özet → "Şifremi değiştir" ile değiştirebilir.</div>
+    <button class="btn sm" style="margin-top:8px" data-copy="${esc(text)}">Giriş bilgilerini kopyala</button></div>`;
+}
+function wireCopy(el) { el.querySelectorAll("[data-copy]").forEach((b) => b.onclick = () => copy(b.dataset.copy)); }
+
+function newFirm() {
+  sheet(`<h3>Yeni firma aç</h3><p class="muted small">Firma adı olmadan hesap açılmaz. Ana kişi bot'a sesli mesajı bu numaradan atar; panel girişi e-postayla yapılır.</p>
+    <form id="nf" style="display:flex;flex-direction:column;gap:12px;margin-top:14px">
+      <label class="fl req"><span>Firma adı</span><input name="company" required minlength="2" maxlength="60" placeholder="örn. Göcek Transfer"></label>
+      <div class="grid2">
+        <label class="fl req"><span>Ana kişi (ad soyad)</span><input name="full_name" required minlength="2"></label>
+        <label class="fl req"><span>WhatsApp numarası</span><input name="phone" required inputmode="tel" placeholder="0532 123 45 67"></label>
+      </div>
+      <div class="grid2">
+        <label class="fl req"><span>Panel girişi e-postası</span><input name="email" type="email" required></label>
+        <label class="fl"><span>Transfer başı ücret ($)</span><input name="fee_usd" type="number" min="0" step="0.1" value="1"></label>
+      </div>
+      <div class="row"><button class="btn primary">Hesabı aç</button><span class="small muted" id="nfMsg"></span></div>
+    </form><div id="nfOut"></div>`, (el) => {
+    const f = $("#nf", el);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const b = f.querySelector("button"); b.disabled = true; $("#nfMsg", el).textContent = "Açılıyor…";
+      try {
+        const r = await api.open_account(Object.fromEntries(new FormData(f)));
+        f.remove();
+        $("#nfOut", el).innerHTML = `<p><span class="chip ok">Hesap açıldı</span></p>${credBox(r, "Panel giriş bilgileri")}
+          <p class="small muted" style="margin-top:14px">Sonraki adımlar: firma panelden şoförlerini ekler; ana kişi ve şoförler bot'a bir kez yazınca sistem çalışmaya başlar.</p>`;
+        wireCopy(el);
+        if (tab === "firms") renderFirms();
+      } catch (er) { $("#nfMsg", el).textContent = "⚠️ " + er.message; b.disabled = false; }
+    };
+  });
+}
+
+async function firmDetail(id) {
+  const d = await api.company(id);
+  const c = d.company;
+  sheet(`<h3>${esc(c.name || "Adsız firma")}</h3>
+    <div class="row small muted">${c.active ? `<span class="chip ok">Aktif</span>` : `<span class="chip bad">Durduruldu</span>`}
+      <span>Açılış: ${dt(c.created_at)}</span><span>${d.stats.done} tamamlanan · ${d.stats.open} açık iş</span></div>
+
+    <h2>Firma bilgileri</h2>
+    <form id="cf" class="card pad" style="display:flex;flex-direction:column;gap:12px">
+      <div class="grid2">
+        <label class="fl"><span>Firma adı</span><input name="name" value="${esc(c.name || "")}" minlength="2" maxlength="60" required></label>
+        <label class="fl"><span>Transfer başı ücret ($)</span><input name="fee_usd" type="number" min="0" step="0.1" value="${c.fee_usd}"></label>
+      </div>
+      <label class="fl"><span>Not (sadece siz görürsünüz)</span><input name="note" value="${esc(c.note || "")}" maxlength="500"></label>
+      <div class="row"><button class="btn primary">Kaydet</button></div>
+    </form>
+
+    <h2>Yöneticiler</h2>
+    <div class="card">${d.admins.map((a) => `<div class="pad row" style="border-bottom:1px solid var(--line)">
+      <div class="grow"><b>${esc(a.full_name)}</b> ${a.is_owner ? `<span class="chip info">Ana kişi</span>` : ""}
+        <div class="small muted">${esc(phone(a.phone))} · ${a.has_login ? esc(a.email || "panel girişi var") : "panel girişi yok"}</div></div>
+      ${a.has_login ? `<button class="btn sm" data-reset="${a.id}">Şifre sıfırla</button>` : ""}
+    </div>`).join("")}
+      <form id="af" class="pad" style="display:flex;flex-direction:column;gap:10px">
+        <div class="small muted">Yönetici ekle (aynı firmaya ikinci kişi). E-posta girilirse panel girişi de açılır.</div>
+        <div class="grid2"><input name="full_name" placeholder="Ad soyad" required><input name="phone" placeholder="WhatsApp numarası" required inputmode="tel"></div>
+        <div class="row"><input name="email" type="email" placeholder="E-posta (isteğe bağlı)" style="flex:1"><button class="btn">Ekle</button></div>
+      </form>
+    </div>
+    <div id="credOut"></div>
+
+    <h2>Şoförler (${d.drivers.filter((x) => x.active).length} aktif)</h2>
+    <div class="card" style="overflow-x:auto"><table class="t"><tbody>
+      ${d.drivers.map((x) => `<tr><td>${esc(x.full_name)}<div class="small muted">${esc(phone(x.phone))}</div></td>
+        <td class="n">${x.jobs} iş</td><td>${x.active ? (x.in_pool ? `<span class="chip ok">Havuzda</span>` : `<span class="chip mute">Havuz dışı</span>`) : `<span class="chip bad">Pasif</span>`}</td></tr>`).join("")
+        || `<tr><td class="empty">Firma henüz şoför eklemedi.</td></tr>`}
+    </tbody></table></div>
+
+    <h2>Hesap durumu</h2>
+    <div class="card pad">
+      ${c.active
+        ? `<p style="margin-top:0">Firmayı durdurursanız bot bu firmanın mesajlarını işlemez, panel boş görünür, zamanlanmış mesajlar gitmez. Veriler silinmez; tekrar açınca kaldığı yerden devam eder.</p>
+           <button class="btn danger" id="toggle">Firmayı durdur</button>`
+        : `<p style="margin-top:0">Firma şu an durdurulmuş.</p><button class="btn primary" id="toggle">Firmayı tekrar aç</button>`}
+    </div>`, (el, close) => {
+    $("#cf", el).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target));
+      try { await api.update_company({ company_id: id, name: f.name, fee_usd: f.fee_usd, note: f.note }); toast("Kaydedildi"); renderFirms(); }
+      catch (er) { toast(er.message); }
+    };
+    $("#af", el).onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api.add_admin({ company_id: id, ...Object.fromEntries(new FormData(e.target)) });
+        toast("Yönetici eklendi");
+        close(); await firmDetail(id);
+        if (r.password) { const out = document.querySelector(".sheet #credOut"); out.innerHTML = credBox(r, "Yeni yöneticinin giriş bilgileri"); wireCopy(out); }
+      } catch (er) { toast(er.message); }
+    };
+    el.querySelectorAll("[data-reset]").forEach((b) => b.onclick = async () => {
+      if (!confirm("Bu yöneticinin şifresi sıfırlansın mı? Eski şifre çalışmaz.")) return;
+      try { const r = await api.reset_password({ admin_id: b.dataset.reset }); const out = $("#credOut", el); out.innerHTML = credBox(r, "Yeni geçici şifre"); wireCopy(out); }
+      catch (er) { toast(er.message); }
+    });
+    $("#toggle", el).onclick = async () => {
+      if (c.active && !confirm(`${c.name || "Firma"} durdurulsun mu? Bot ve panel bu firma için kapanır.`)) return;
+      try { await api.update_company({ company_id: id, active: !c.active }); toast(c.active ? "Firma durduruldu" : "Firma açıldı"); close(); renderFirms(); }
+      catch (er) { toast(er.message); }
+    };
+  });
+}
+
+// ═════════════ Ücretler ═════════════
+async function renderBilling() {
+  const u = await api.usage({ months: 6 });
+  const months = [...new Set(u.rows.map((r) => String(r.month).slice(0, 10)))];
+  const rate = u.usd_rate;
+  app.innerHTML = `<p class="muted" style="margin-top:16px">Her firmadan tamamlanan transfer başına ücret alınır. İptal edilen ve taslak işler sayılmaz. TL karşılığı güncel TCMB dolar kuruyla (${rate ? nf(rate, 2) + " TL" : "kur yok"}) hesaplanır; ödeme alındığında "Ödendi" ile işaretleyin.</p>
+    ${months.map((m) => {
+      const rows = u.rows.filter((r) => String(r.month).slice(0, 10) === m);
+      const tot = rows.reduce((a, r) => a + Number(r.usd), 0);
+      const isCur = m === months[0];
+      return `<h2>${esc(monthName(m))} ${isCur ? `<span class="chip info">devam ediyor</span>` : ""}</h2>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Firma</th><th class="n">Transfer</th><th class="n">Ücret</th><th class="n">≈ TL</th><th>Durum</th><th></th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${esc(r.name || "Adsız firma")}</td><td class="n">${r.transfers}</td><td class="n">${USD(r.usd)}</td>
+        <td class="n">${rate ? TL(r.usd * rate) : "—"}</td>
+        <td>${r.paid ? `<span class="chip ok">Ödendi</span> <span class="small muted">${r.paid_try != null ? TL(r.paid_try) + " · " : ""}${dt(r.paid_at)}</span>`
+          : r.transfers ? (isCur ? `<span class="chip mute">Ay sonu</span>` : `<span class="chip warn">Bekliyor</span>`) : `<span class="small muted">—</span>`}</td>
+        <td class="n">${r.paid ? `<button class="btn sm" data-unpay="${r.company_id}|${m}">Geri al</button>`
+          : r.transfers ? `<button class="btn sm" data-pay="${r.company_id}|${m}|${r.usd}">Ödendi</button>` : ""}</td></tr>`).join("")}
+      <tr><td><b>Toplam</b></td><td class="n"><b>${rows.reduce((a, r) => a + r.transfers, 0)}</b></td><td class="n"><b>${USD(tot)}</b></td><td class="n"><b>${rate ? TL(tot * rate) : "—"}</b></td><td colspan="2"></td></tr>
+      </tbody></table></div>`;
+    }).join("")}`;
+  app.querySelectorAll("[data-pay]").forEach((b) => b.onclick = async () => {
+    const [cid, m, usd] = b.dataset.pay.split("|");
+    const sug = rate ? Math.round(Number(usd) * rate) : "";
+    const v = prompt(`${monthName(m)} ödemesi — alınan TL tutarı (boş bırakılırsa kurla hesaplanır):`, sug);
+    if (v === null) return;
+    try { await api.mark_paid({ company_id: cid, month: m, paid_try: v === "" ? null : Number(String(v).replace(/\./g, "").replace(",", ".")) }); toast("Ödendi olarak işaretlendi"); renderBilling(); }
+    catch (er) { toast(er.message); }
+  });
+  app.querySelectorAll("[data-unpay]").forEach((b) => b.onclick = async () => {
+    const [cid, m] = b.dataset.unpay.split("|");
+    try { await api.unmark_paid({ company_id: cid, month: m }); renderBilling(); } catch (er) { toast(er.message); }
+  });
+}
+
+// ═════════════ Sistem ═════════════
+async function renderSystem() {
+  const s = await api.system();
+  const lastCron = s.cron[0];
+  const cronOk = lastCron && lastCron.status_code === 200 && Date.now() - new Date(lastCron.created).getTime() < 15 * 60e3;
+  const bar = (used, limit) => { const p = limit ? Math.min(100, Math.round(used / limit * 100)) : 0; return `<div class="bar"><i class="${p > 90 ? "bad" : p > 70 ? "warn" : ""}" style="width:${p}%"></i></div>`; };
+  app.innerHTML = `
+    <div class="stats">
+      <div class="card stat"><div class="k">Mesaj kanalı</div><div class="v" style="font-size:20px">${s.channel === "telegram" ? "Telegram (test)" : "WhatsApp"}</div>
+        <div class="s">${s.channel === "telegram" ? `${s.counts.telegram_linked} kişi bağlı · WhatsApp ${s.whatsapp_configured ? "hazır" : "Meta onayı bekleniyor"}` : "Meta Cloud API"}</div></div>
+      <div class="card stat"><div class="k">Zamanlayıcı</div><div class="v" style="font-size:20px">${cronOk ? `<span class="chip ok">Çalışıyor</span>` : `<span class="chip bad">Sorun var</span>`}</div>
+        <div class="s">Son çalışma: ${lastCron ? ago(lastCron.created) : "—"}</div></div>
+      <div class="card stat"><div class="k">Son 24 saat</div><div class="v">${s.counts.msgs_in_24h}</div><div class="s">gelen mesaj · ${s.counts.res_24h} yeni kayıt</div></div>
+      <div class="card stat"><div class="k">Yapay zekâ kuyruğu</div><div class="v" style="color:${s.ai.queue.pending ? "var(--warn)" : "inherit"}">${s.ai.queue.pending}</div>
+        <div class="s">bekleyen · son 7 gün ${s.ai.queue.done_7d} tekrar başarılı, ${s.ai.queue.failed_7d} başarısız</div></div>
+    </div>
+
+    <div class="grid2" style="margin-top:8px">
+      <div><h2>Uçuş servisleri (bu ay)</h2><div class="card pad" style="display:flex;flex-direction:column;gap:12px">
+        ${s.flights.map((f) => `<div><div class="row"><b class="grow">${esc(f.name)}</b>${f.configured ? `<span class="small">${f.used} / ${f.limit}</span>` : `<span class="chip mute">anahtar yok</span>`}</div>
+          ${f.configured ? bar(f.used, f.limit) : ""}</div>`).join("")}
+        <div class="small muted">Bir servisin kotası dolunca sıradakine geçilir. Kotalar her ay başında sıfırlanır.</div>
+      </div></div>
+      <div><h2>Yapay zekâ</h2><div class="card pad">
+        <div>Ana servis: <b>${esc(s.ai.primary)}</b> · Yedek: ${s.ai.groq ? "<b>Groq</b>" : "yok"}</div>
+        ${s.ai.failures.length ? `<div style="margin-top:10px" class="small"><b>Son başarısızlar</b>${s.ai.failures.map((f) => `<div class="muted">${dt(f.failed_at)} · ${esc(f.error)}</div>`).join("")}</div>`
+          : `<div class="small muted" style="margin-top:8px">Son 7 günde işlenemeyen mesaj yok.</div>`}
+      </div>
+      <h2>Döviz kurları (TCMB)</h2><div class="card pad">${s.fx.map((x) => `<div class="row"><b style="width:50px">${x.currency}</b><span class="grow">${nf(x.rate, 4)} TL</span><span class="small muted">${esc(String(x.day).slice(0, 10))}</span></div>`).join("") || "<span class='muted'>Kur yok</span>"}</div></div>
+    </div>
+
+    <h2>Zamanlayıcı son çalışmalar</h2>
+    <div class="card" style="overflow-x:auto"><table class="t"><tbody>
+      ${s.cron.map((c) => `<tr><td class="small" style="white-space:nowrap">${dt(c.created)}</td><td>${c.status_code === 200 ? `<span class="chip ok">200</span>` : `<span class="chip bad">${c.status_code ?? "hata"}</span>`}</td>
+        <td class="small muted" style="font-family:ui-monospace,monospace">${esc(c.content || "")}</td></tr>`).join("") || `<tr><td class="empty">Kayıt yok</td></tr>`}
+    </tbody></table></div>
+    <p class="small muted">Toplam: ${s.counts.companies} aktif firma · ${s.counts.drivers} aktif şoför</p>`;
+}
+
+boot();
+</script>
+</body>
+</html>

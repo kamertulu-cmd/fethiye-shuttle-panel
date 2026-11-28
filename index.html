@@ -375,6 +375,7 @@ function demoApi() {
     },
     async company() { return { ...demoCompany }; },
     async setCompany(id, name) { demoCompany.name = name; },
+    async changePassword() {},
     async monthly() {
       const done = res.filter((r) => r.status === "tamamlandi");
       const priced = done.filter((r) => r.customer_price_try != null);
@@ -411,7 +412,10 @@ async function realApi() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return null;
       const [a] = must(await sb.from("admins").select("id, full_name").eq("auth_user_id", session.user.id));
-      if (!a) throw new Error("Bu kullanıcı yönetici olarak tanımlı değil.");
+      if (!a) {
+        const [c] = (await sb.from("companies").select("active")).data || [];
+        throw new Error(c && !c.active ? "Firmanızın hesabı şu an durdurulmuş. Bilgi için sistem yöneticisiyle görüşün." : "Bu kullanıcı yönetici olarak tanımlı değil.");
+      }
       adminId = a.id; ME.name = a.full_name;
       return { email: session.user.email };
     },
@@ -452,6 +456,7 @@ async function realApi() {
     async monthly() { return must(await sb.from("monthly_summary").select("*").order("month", { ascending: false }).limit(12)); },
     async company() { const [c] = must(await sb.from("companies").select("id, name").limit(1)); return c || null; },
     async setCompany(id, name) { must(await sb.from("companies").update({ name }).eq("id", id)); },
+    async changePassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw new Error(error.message); },
     async voice(blob) { const f = new FormData(); f.append("audio", blob, "ses." + (blob.type.includes("mp4") ? "m4a" : "webm")); return fn(f, true); },
     async parseText(text) { return fn({ action: "parse_text", text }); },
     async places(query) { return (await fn({ action: "places", query })).results; },
@@ -944,6 +949,7 @@ async function renderSummary() {
           <div class="muted" style="font-size:12.5px">Şoför mesajlarında gönderenin yanında görünür: “${esc(ablative(ME.name.split(/\s+/)[0]))} (${esc(co.name || "Firma Adı")})”</div></div>
         <button class="btn" id="coEdit">${co.name ? "Değiştir" : "Gir"}</button>
       </div>
+      <div style="margin-top:8px"><button class="link-btn" id="pwBtn" style="padding:0;color:var(--accent)">🔑 Şifremi değiştir</button></div>
       <form id="coForm" hidden style="margin-top:10px;display:flex;gap:8px">
         <input name="name" maxlength="60" minlength="2" required value="${esc(co.name || "")}" placeholder="örn. İnan Turizm" style="flex:1">
         <button class="btn primary">Kaydet</button>
@@ -978,6 +984,18 @@ async function renderSummary() {
       if (name.length < 2) return toast("Firma adı en az 2 harf olmalı");
       try { await api.setCompany(co.id, name); toast("Firma adı kaydedildi"); renderSummary(); } catch (err) { toast(err.message); }
     };
+    $("#pwBtn").onclick = () => sheet(`<h2 style="margin-top:8px">Şifre değiştir</h2>
+      <form id="pwF" style="display:flex;flex-direction:column;gap:10px">
+        <label class="fl"><span>Yeni şifre (en az 8 karakter)</span><input type="password" name="a" minlength="8" required autocomplete="new-password"></label>
+        <label class="fl"><span>Yeni şifre (tekrar)</span><input type="password" name="b" minlength="8" required autocomplete="new-password"></label>
+        <button class="btn primary block">Kaydet</button></form>`, (el, close) => {
+      $("#pwF", el).onsubmit = async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        if (f.a.value !== f.b.value) return toast("Şifreler aynı değil");
+        try { await api.changePassword(f.a.value); toast("Şifre değiştirildi"); close(); } catch (err) { toast(err.message); }
+      };
+    });
   }
 }
 
