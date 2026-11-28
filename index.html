@@ -274,6 +274,14 @@ function sheet(html, onMount) {
 const CFG = window.SHUTTLE_CONFIG || {};
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseAnonKey;
 
+const demoCompany = { id: "demo", name: "İnan Turizm" };
+const ME = { name: "İnan" };
+/** Ayrılma eki (sunucudaki ablative ile aynı kural): İnan'dan, Kamer'den, Ahmet'ten */
+function ablative(w) {
+  w = String(w || "").trim(); if (!w) return w;
+  const low = w.toLocaleLowerCase("tr"), v = [...low].filter((c) => "aeıioöuü".includes(c)).pop() || "e";
+  return `${w}'${"çfhkpsşt".includes(low.at(-1)) ? "t" : "d"}${"aıou".includes(v) ? "an" : "en"}`;
+}
 function demoApi() {
   const now = new Date(), t = todayLocal();
   const at = (dayOff, hm) => localToIso(addDays(t, dayOff), hm);
@@ -365,6 +373,8 @@ function demoApi() {
         a(260, "Mehmet Kaya", "sofor", "is_aldi", 1003), a(265, "İnan", "yonetici", "onay", 1003, "→ havuz"),
       ].filter((x) => x.at >= from && x.at < to);
     },
+    async company() { return { ...demoCompany }; },
+    async setCompany(id, name) { demoCompany.name = name; },
     async monthly() {
       const done = res.filter((r) => r.status === "tamamlandi");
       const priced = done.filter((r) => r.customer_price_try != null);
@@ -400,9 +410,9 @@ async function realApi() {
     async session() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return null;
-      const [a] = must(await sb.from("admins").select("id").eq("auth_user_id", session.user.id));
+      const [a] = must(await sb.from("admins").select("id, full_name").eq("auth_user_id", session.user.id));
       if (!a) throw new Error("Bu kullanıcı yönetici olarak tanımlı değil.");
-      adminId = a.id;
+      adminId = a.id; ME.name = a.full_name;
       return { email: session.user.email };
     },
     async login(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
@@ -440,6 +450,8 @@ async function realApi() {
       return must(await sb.from("activity_log").select("*").gte("at", from).lt("at", to).order("at", { ascending: false }).limit(1000));
     },
     async monthly() { return must(await sb.from("monthly_summary").select("*").order("month", { ascending: false }).limit(12)); },
+    async company() { const [c] = must(await sb.from("companies").select("id, name").limit(1)); return c || null; },
+    async setCompany(id, name) { must(await sb.from("companies").update({ name }).eq("id", id)); },
     async voice(blob) { const f = new FormData(); f.append("audio", blob, "ses." + (blob.type.includes("mp4") ? "m4a" : "webm")); return fn(f, true); },
     async parseText(text) { return fn({ action: "parse_text", text }); },
     async places(query) { return (await fn({ action: "places", query })).results; },
@@ -920,11 +932,24 @@ async function renderActivity() {
 async function renderSummary() {
   app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
   const t = todayLocal();
-  const [months, today, ds] = await Promise.all([api.monthly(), api.reservations(localToIso(t, "00:00"), localToIso(addDays(t, 1), "00:00")), api.drivers()]);
+  const [months, today, ds, co] = await Promise.all([api.monthly(), api.reservations(localToIso(t, "00:00"), localToIso(addDays(t, 1), "00:00")), api.drivers(), api.company()]);
   const cur = months.find((m) => String(m.month).slice(0, 7) === t.slice(0, 7)) || { completed_transfers: 0, total_driver_fees: 0, total_revenue: 0, total_profit: 0, priced_transfers: 0 };
   const open = today.filter((r) => ["bekliyor", "atandi", "alindi"].includes(r.status)).length;
   const waiting = today.filter((r) => r.status === "bekliyor").length;
-  app.innerHTML = `
+  const coCard = co ? `
+    <div class="card" id="coCard" style="padding:12px 14px;margin-bottom:12px;${co.name ? "" : "border-color:var(--warn)"}">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div><div class="k" style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Firma</div>
+          <div style="font-weight:700;font-size:17px">${co.name ? esc(co.name) : `<span style="color:var(--warn)">Firma adı girilmemiş</span>`}</div>
+          <div class="muted" style="font-size:12.5px">Şoför mesajlarında gönderenin yanında görünür: “${esc(ablative(ME.name.split(/\s+/)[0]))} (${esc(co.name || "Firma Adı")})”</div></div>
+        <button class="btn" id="coEdit">${co.name ? "Değiştir" : "Gir"}</button>
+      </div>
+      <form id="coForm" hidden style="margin-top:10px;display:flex;gap:8px">
+        <input name="name" maxlength="60" minlength="2" required value="${esc(co.name || "")}" placeholder="örn. İnan Turizm" style="flex:1">
+        <button class="btn primary">Kaydet</button>
+      </form>
+    </div>` : "";
+  app.innerHTML = coCard + `
     <div class="day-h">Bugün</div>
     <div class="stats">
       <div class="card stat"><div class="k">Bugünkü transfer</div><div class="v">${today.filter((r) => r.status !== "iptal").length}</div></div>
@@ -943,6 +968,17 @@ async function renderSummary() {
     <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Ay</th><th class="n">Transfer</th><th class="n">Hak ediş</th><th class="n">Ciro</th><th class="n">Kâr</th></tr></thead><tbody>
       ${months.map((m) => { const [y, mo] = String(m.month).split("-"); return `<tr><td>${AY[+mo - 1]} ${y}</td><td class="n">${m.completed_transfers}</td><td class="n">${TL(m.total_driver_fees)}</td><td class="n">${TL(m.total_revenue)}</td><td class="n">${TL(m.total_profit)}</td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Henüz tamamlanan transfer yok.</td></tr>`}
     </tbody></table></div>`;
+  if (co) {
+    const form = $("#coForm");
+    $("#coEdit").onclick = () => { form.hidden = !form.hidden; form.style.display = form.hidden ? "none" : "flex"; if (!form.hidden) form.name.focus(); };
+    form.style.display = "none";
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const name = form.name.value.trim();
+      if (name.length < 2) return toast("Firma adı en az 2 harf olmalı");
+      try { await api.setCompany(co.id, name); toast("Firma adı kaydedildi"); renderSummary(); } catch (err) { toast(err.message); }
+    };
+  }
 }
 
 boot();
