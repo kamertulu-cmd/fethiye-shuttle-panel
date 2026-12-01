@@ -289,7 +289,7 @@ function demoApi() {
   const at = (dayOff, hm) => localToIso(addDays(t, dayOff), hm);
   const drivers = [
     { id: "d1", full_name: "Mehmet Kaya", phone: "905330000001", plate: "48 ABC 101", in_pool: true, active: true },
-    { id: "d2", full_name: "Ali Demir", phone: "905330000002", plate: "48 DEF 202", in_pool: true, active: true },
+    { id: "d2", full_name: "Ali Demir", phone: "905330000002", plate: "48 DEF 202", in_pool: true, active: true, pool_paused_until: new Date(Date.now() + 2 * 864e5).toISOString() },
     { id: "d3", full_name: "Hasan Çelik", phone: "905330000003", plate: "48 GHI 303", in_pool: true, active: true },
     { id: "d4", full_name: "Emre Aydın", phone: "905330000004", plate: "48 JKL 404", in_pool: false, active: true },
   ];
@@ -366,6 +366,8 @@ function demoApi() {
       else drivers.push({ ...d, id: "d" + (drivers.length + 1) });
     },
     async setDriverActive(id, active) { drivers.find((x) => x.id === id).active = active; await wait(300); },
+    async incidents(id) { return id === "d2" ? [{ kind: "gec", counted: false, at: new Date(Date.now() - 5 * 864e5).toISOString() }, { kind: "sessiz", counted: true, at: new Date(Date.now() - 2 * 864e5).toISOString() }] : []; },
+    async unpause(id) { drivers.find((x) => x.id === id).pool_paused_until = null; await wait(200); },
     async openJobsOf(id) { return res.filter((r) => r.driver_id === id && ["atandi", "alindi"].includes(r.status)).sort((a, b) => a.pickup_at.localeCompare(b.pickup_at)); },
     async activity(from, to) {
       const a = (min, actor_name, role, action, no, detail) => ({ at: new Date(now.getTime() - min * 6e4).toISOString(), actor_name, role, action, res_no: no, detail });
@@ -455,6 +457,10 @@ async function realApi() {
       else must(await sb.from("drivers").insert(row));
     },
     async setDriverActive(id, active) { must(await sb.from("drivers").update({ active }).eq("id", id)); },
+    async incidents(id) {
+      return must(await sb.from("driver_incidents").select("kind, counted, at").eq("driver_id", id).gte("at", new Date(Date.now() - 30 * 864e5).toISOString()).order("at", { ascending: false }));
+    },
+    async unpause(id) { must(await sb.from("drivers").update({ pool_paused_until: null }).eq("id", id)); },
     async openJobsOf(id) {
       return must(await sb.from("reservations").select("id, no, pickup_at, status").eq("driver_id", id).in("status", ["atandi", "alindi"]).order("pickup_at"));
     },
@@ -824,11 +830,21 @@ async function renderDrivers() {
 }
 
 async function openDriver(d) {
-  const ledger = await api.ledger(d.id);
+  const [ledger, inc] = await Promise.all([api.ledger(d.id), api.incidents(d.id).catch(() => [])]);
+  const cnt = (k) => inc.filter((x) => x.kind === k).length;
+  const paused = d.pool_paused_until && new Date(d.pool_paused_until) > new Date();
+  const pausedTxt = paused ? (() => { const p = localParts(d.pool_paused_until); return `${p.date.slice(8)}.${p.date.slice(5, 7)} ${p.time}`; })() : "";
   sheet(`
     <h2>${esc(d.full_name)} ${d.active ? "" : `<span class="pill-off">Pasif</span>`}</h2>
     <div class="muted">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""}</div>
     ${d.active ? "" : `<p class="note-off">Pasif şoföre yeni iş, havuz mesajı ve hatırlatma gitmez. Geçmişi ve cari hesabı durur.</p>`}
+    ${paused ? `<p class="note-off">⏸ Havuz işleri <b>${pausedTxt}</b> tarihine kadar askıda (alış sorunları). Doğrudan atanan işler gelir. <button class="btn" id="unP" style="margin-left:6px;padding:4px 10px">Askıyı kaldır</button></p>` : ""}
+    <div class="muted" style="margin-top:10px;font-size:13px">Son 30 gün alış kaydı: ${inc.length ? [
+      cnt("sessiz") ? `<b style="color:#8a2a2a">${cnt("sessiz")} haber vermedi</b>` : "",
+      cnt("birakti") ? `${cnt("birakti")} işi bıraktı${inc.some((x) => x.kind === "birakti" && x.counted) ? " (son dakika)" : ""}` : "",
+      cnt("gec") ? `${cnt("gec")} gecikme bildirdi` : "",
+      cnt("musteri_gelmedi") ? `${cnt("musteri_gelmedi")} müşteri gelmedi` : "",
+    ].filter(Boolean).join(" · ") : "sorun yok ✓"}</div>
     <div class="stats" style="margin-top:12px">
       <div class="card stat"><div class="k">Alacağı</div><div class="v" style="font-size:18px">${balText(d.balances)}</div></div>
       <div class="card stat"><div class="k">Tamamlanan iş</div><div class="v">${d.completed_jobs}</div></div>
@@ -853,6 +869,8 @@ async function openDriver(d) {
       <button class="btn ${d.active ? "danger" : "primary"}" id="actD">${d.active ? "Pasife al" : "Aktif yap"}</button></div>
   `, (el, close) => {
     $("#actD", el).onclick = async () => { close(); await toggleDriver(d); };
+    const unP = $("#unP", el);
+    if (unP) unP.onclick = async () => { try { await api.unpause(d.id); toast("Askı kaldırıldı, havuz işleri tekrar gelecek"); close(); renderDrivers(); } catch (err) { toast(err.message); } };
     $("#payF", el).onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target); const amount = Number(fd.get("amount")), cur = fd.get("currency"), tgt = cur === "TRY" ? fd.get("target") : cur;
