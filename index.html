@@ -524,7 +524,7 @@ async function realApi() {
       return must(await sb.rpc("pay_driver", { p_driver: driverId, p_amount: amount, p_currency: currency, p_target: target, p_note: note || null }));
     },
     async saveDriver(d) {
-      const row = { full_name: d.full_name, phone: d.phone, plate: d.plate || null, vehicle_model: d.vehicle_model || null, vehicle_color: d.vehicle_color || null, in_pool: d.in_pool, active: d.active };
+      const row = { full_name: d.full_name, phone: d.phone, plate: d.plate || null, vehicle_model: d.vehicle_model || null, vehicle_color: d.vehicle_color || null, lang: d.lang || null, in_pool: d.in_pool, active: d.active };
       if (d.id) must(await sb.from("drivers").update(row).eq("id", d.id));
       else must(await sb.from("drivers").insert(row));
     },
@@ -1184,6 +1184,8 @@ function editDriver(d) {
         <label class="fl"><span>Araç rengi</span><input name="vehicle_color" value="${esc(d?.vehicle_color || "")}" placeholder="Siyah"></label>
       </div>
       <label class="fl"><span>Araç marka / model <small>(yolcuya gider)</small></span><input name="vehicle_model" value="${esc(d?.vehicle_model || "")}" placeholder="Mercedes Vito"></label>
+      <label class="fl"><span>Mesaj dili <small>(şoföre giden WhatsApp mesajları bu dile çevrilir)</small></span><select name="lang">
+        ${Object.entries(LANGS).sort((a, b) => (a[0] === "tr" ? -1 : b[0] === "tr" ? 1 : a[1].localeCompare(b[1], "tr"))).map(([k, v]) => `<option value="${k}" ${(d?.lang || "tr") === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
       <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="in_pool" style="width:auto" ${!d || d.in_pool ? "checked" : ""}> Havuz mesajlarını alsın</label>
       <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="active" style="width:auto" ${!d || d.active ? "checked" : ""}> Aktif</label>
       <button class="btn primary block">Kaydet</button>
@@ -1194,7 +1196,7 @@ function editDriver(d) {
       if (!phone) return toast("Numara anlaşılamadı");
       try {
         await api.saveDriver({ id: d?.id, full_name: fd.get("full_name").trim(), phone, plate: fd.get("plate").trim(), vehicle_model: fd.get("vehicle_model").trim(),
-          vehicle_color: fd.get("vehicle_color").trim(), in_pool: !!fd.get("in_pool"), active: !!fd.get("active") });
+          vehicle_color: fd.get("vehicle_color").trim(), lang: fd.get("lang") === "tr" ? null : fd.get("lang"), in_pool: !!fd.get("in_pool"), active: !!fd.get("active") });
         toast("Kaydedildi"); close(); renderDrivers();
       } catch (err) { toast(err.message.includes("duplicate") ? "Bu numara zaten kayıtlı" : err.message); }
     };
