@@ -63,6 +63,7 @@
   .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin: 4px 0 12px; }
   .seg button { flex: 1; border: 0; background: none; padding: 8px 4px; border-radius: 9px; font-size: 14px; color: var(--muted); cursor: pointer; }
   .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .seg button { white-space: nowrap; }
 
   .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); }
   .res { padding: 12px 14px; margin-bottom: 10px; cursor: pointer; display: grid; grid-template-columns: 58px 1fr; gap: 4px 12px; }
@@ -89,6 +90,75 @@
   .st-iptal { background: var(--bad-soft); color: var(--bad); text-decoration: line-through; }
   .day-h { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 16px 2px 8px; }
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+
+  /* Masaüstü: üst menü + görünüm seçici (Liste / Operasyon / Pano); telefonda gizli */
+  #topNav, #viewSwitch { display: none; }
+  @media (min-width: 1024px) {
+    header.top { max-width: 1440px; padding: 12px 28px; border-bottom: 1px solid var(--line); background: var(--card); }
+    header.top h1 { flex: 0 0 auto; }
+    #topNav { display: flex; gap: 2px; margin-left: 14px; flex-wrap: wrap; }
+    #topNav button { background: none; border: 0; padding: 8px 12px; border-radius: 9px; font-size: 14px; color: var(--muted); cursor: pointer; }
+    #topNav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+    #topNav button.new { background: var(--accent); color: var(--accent-ink); font-weight: 600; margin-left: 6px; }
+    #viewSwitch { display: flex; margin: 0 0 0 auto; }
+    #viewSwitch.off { visibility: hidden; }
+    #coSwitch { margin-left: 8px !important; }
+    nav.tabs { display: none; }
+    .wrap { padding-bottom: 40px; }
+    .wrap.wide { max-width: 1440px; padding-left: 28px; padding-right: 28px; }
+  }
+  .vs { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 2px; }
+  .vs button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; font-size: 13px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+  .vs button.on { background: var(--card); color: var(--accent); font-weight: 600; box-shadow: var(--shadow); }
+
+  /* Operasyon ekranı */
+  .ops-h { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin: 18px 0 14px; }
+  .ops-h h2 { margin: 0; font-size: 22px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { padding: 12px 16px; } .kpi .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .v { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  .kpi.warn { background: var(--warn-soft); border-color: transparent; } .kpi.warn .k, .kpi.warn .v { color: var(--warn); }
+  .kpi.bad { background: var(--bad-soft); border-color: transparent; } .kpi.bad .k, .kpi.bad .v { color: var(--bad); }
+  .kpi.ok .v { color: var(--ok); }
+  .ops { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+  .ops > .main { flex: 999 1 640px; min-width: 0; overflow: hidden; }
+  .ops > aside { flex: 1 1 320px; min-width: 0; display: grid; gap: 14px; }
+  .ops .sec-h { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  .ops .sec-h h3, aside h3 { margin: 0; font-size: 15px; }
+  .tbl-wrap { overflow-x: auto; }
+  table.ops-t { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.ops-t th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); font-weight: 600; padding: 9px 8px; }
+  table.ops-t td { padding: 11px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  table.ops-t th:first-child, table.ops-t td:first-child { padding-left: 16px; }
+  table.ops-t tr.row { cursor: pointer; } table.ops-t tr.row:hover { background: var(--bg); }
+  table.ops-t tr.attn { background: var(--warn-soft); }
+  table.ops-t .t { font-weight: 700; font-size: 15px; white-space: nowrap; }
+  aside .card { padding: 12px 16px; }
+  aside .card.alert { border-color: var(--bad); }
+  .drv-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 9px; background: var(--muted); }
+  .dot.on { background: var(--ok); } .dot.next { background: var(--info); }
+  .msg { font-size: 13.5px; line-height: 1.45; padding: 6px 0; border-top: 1px solid var(--line); }
+  .msg:first-of-type { border-top: 0; }
+  .cc { font-size: 11px; font-weight: 700; color: var(--info); background: var(--info-soft); border-radius: 5px; padding: 1px 5px; margin-right: 4px; }
+
+  /* İş akışı panosu */
+  .pool { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 14px 0; }
+  .dchip { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 99px;
+    padding: 5px 12px 5px 5px; cursor: grab; user-select: none; font-size: 14px; }
+  .dchip .av { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+  .dchip small { color: var(--muted); }
+  .dchip.dragging { opacity: .5; }
+  .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .col { background: var(--line); border-radius: 14px; padding: 10px; display: grid; gap: 10px; min-height: 120px; }
+  .col h3 { margin: 2px 4px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .col h3 .n { font-size: 12px; background: var(--card); border-radius: 99px; padding: 0 8px; color: var(--muted); }
+  .bcard { padding: 10px 12px; display: grid; gap: 4px; cursor: pointer; font-size: 13.5px; }
+  .bcard .top { display: flex; align-items: center; gap: 8px; } .bcard .top b { font-size: 16px; }
+  .bcard .rt { color: var(--muted); line-height: 1.35; }
+  .bcard.drop-ok { outline: 2px dashed var(--accent); outline-offset: 2px; }
+  .bcard.drop-on { outline: 2px solid var(--accent); background: var(--accent-soft); }
+
 
   /* Yeni rezervasyon */
   .mic-box { padding: 18px 16px; text-align: center; margin-bottom: 14px; }
@@ -185,6 +255,17 @@
   <div class="logo">FS</div>
   <h1>Fethiye Shuttle</h1>
   <span class="badge" id="demoBadge" hidden>DEMO</span>
+  <nav id="topNav" aria-label="Menü">
+    <button data-tab="list">Transferler</button>
+    <button data-tab="passengers">Yolcular</button>
+    <button data-tab="drivers">Şoförler</button>
+    <button data-tab="activity">Hareketler</button>
+    <button data-tab="summary">Özet</button>
+    <button data-tab="new" class="new">+ Yeni iş</button>
+  </nav>
+  <div id="viewSwitch" class="vs" role="tablist" aria-label="Görünüm">
+    <button data-v="list">Liste</button><button data-v="ops">Operasyon</button><button data-v="board">Pano</button>
+  </div>
   <select id="coSwitch" hidden title="Firma" style="width:auto;max-width:46vw;margin-left:auto;padding:6px 8px;font-size:13px"></select>
   <button class="link-btn" id="logout" hidden>Çıkış</button>
 </header>
@@ -573,7 +654,10 @@ async function realApi() {
 }
 
 let api;
-const state = { tab: "list", range: "today", draft: null, actRange: "today", actWho: "" };
+const state = { tab: "list", range: "today", draft: null, actRange: "today", actWho: "", view: "list", boardRange: "today" };
+try { state.view = localStorage.getItem("fs_view") || "list"; } catch { /* tarayıcı saklamaya izin vermiyor */ }
+const isDesk = () => matchMedia("(min-width: 1024px)").matches;
+let refreshTimer = null;
 
 // ═════════════════════════ ekranlar ═════════════════════════
 const app = $("#app");
@@ -626,11 +710,27 @@ function showLogin(error) {
 
 function go(tab) {
   state.tab = tab;
-  document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  clearInterval(refreshTimer); refreshTimer = null;
+  document.querySelectorAll("nav.tabs button, #topNav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  // Görünüm seçici sadece Transferler'de; operasyon ve pano masaüstünde geniş açılır
+  const view = tab === "list" && isDesk() ? state.view : "list";
+  $("#viewSwitch").classList.toggle("off", tab !== "list");
+  document.querySelectorAll("#viewSwitch button").forEach((b) => b.classList.toggle("on", b.dataset.v === state.view));
+  app.classList.toggle("wide", tab === "list" && view !== "list");
   window.scrollTo(0, 0);
-  ({ list: renderList, new: renderNew, passengers: renderPassengers, drivers: renderDrivers, activity: renderActivity, summary: renderSummary })[tab]();
+  if (tab === "list") return ({ list: renderList, ops: renderOps, board: renderBoard })[view]();
+  ({ new: renderNew, passengers: renderPassengers, drivers: renderDrivers, activity: renderActivity, summary: renderSummary })[tab]();
 }
-document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+document.querySelectorAll("nav.tabs button, #topNav button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+document.querySelectorAll("#viewSwitch button").forEach((b) => (b.onclick = () => {
+  state.view = b.dataset.v;
+  try { localStorage.setItem("fs_view", state.view); } catch { /* yok */ }
+  go("list");
+}));
+addEventListener("resize", () => { const w = isDesk(); if (w !== go._desk) { go._desk = w; if (state.tab === "list" && $("#top").hidden === false) go("list"); } });
+go._desk = isDesk();
+/** Liste/operasyon/pano: açık olan görünümü yeniden çizer (atama, iptal sonrası) */
+const refreshList = () => go("list");
 $("#logout").onclick = async () => { await api.logout(); boot(); };
 
 // ───── Transferler ─────
@@ -675,6 +775,155 @@ async function renderList() {
   }
   $("#lst").innerHTML = html;
   $("#lst").querySelectorAll(".res").forEach((el) => (el.onclick = () => openReservation(rows.find((r) => r.id === el.dataset.id))));
+}
+
+// ───── Operasyon ekranı (masaüstü) ─────
+const ccOf = (r, pasMap) => { const n = pasMap.get(r.passenger_id)?.nationality; return n ? `<span class="cc">${esc(n)}</span>` : ""; };
+const feeSum = (rows) => {
+  const by = {}; for (const r of rows) if (r.status !== "iptal" && Number(r.driver_fee)) by[r.driver_fee_currency || "TRY"] = (by[r.driver_fee_currency || "TRY"] || 0) + Number(r.driver_fee);
+  return Object.entries(by).map(([c, v]) => money(v, c)).join(" + ") || "—";
+};
+const flightBad = (r) => r.flight_no && (["Canceled", "CanceledUncertain", "Diverted", "NotFound"].includes(r.flight_status) ||
+  (r.flight_alert_min != null && r.flight_alert_min !== 9999 && Math.abs(r.flight_alert_min) >= 20));
+const MSG_ACTIONS = ["sofor_sesli_mesaj", "sofor_mesaj", "yolcuya_bilgi", "musteri_aldi", "tamamladi", "is_aldi"];
+
+async function renderOps() {
+  app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
+  const t = todayLocal();
+  const [rows, drivers, pas, acts] = await Promise.all([
+    api.reservations(localToIso(t, "00:00"), localToIso(addDays(t, 1), "00:00")),
+    api.drivers(), api.passengers().catch(() => []),
+    api.activity(localToIso(t, "00:00"), localToIso(addDays(t, 1), "00:00")).catch(() => []),
+  ]).catch((e) => { app.innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return []; });
+  if (!rows) return;
+  if (state.tab !== "list" || state.view !== "ops") return;
+  const pasMap = new Map(pas.map((p) => [p.id, p]));
+  const live = rows.filter((r) => r.status !== "iptal");
+  const waiting = live.filter((r) => ["taslak", "bekliyor"].includes(r.status));
+  const onRoad = live.filter((r) => r.status === "alindi");
+  const alerts = live.filter(flightBad);
+  const now = Date.now();
+  const drvState = drivers.filter((d) => d.active).map((d) => {
+    const mine = live.filter((r) => r.driver_id === d.id);
+    const road = mine.find((r) => r.status === "alindi");
+    const next = mine.filter((r) => r.status === "atandi" && new Date(r.pickup_at).getTime() > now - 3600e3).sort((a, b) => a.pickup_at.localeCompare(b.pickup_at))[0];
+    return road ? { d, cls: "on", txt: `Yolda · #${road.no}` } : next ? { d, cls: "next", txt: `${localParts(next.pickup_at).time} işine hazır` } : { d, cls: "", txt: "Boşta" };
+  }).sort((a, b) => ({ on: 0, next: 1, "": 2 }[a.cls] - { on: 0, next: 1, "": 2 }[b.cls]));
+  const msgs = acts.filter((a) => MSG_ACTIONS.includes(a.action)).slice(0, 6);
+  const nowTxt = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  app.innerHTML = `
+    <div class="ops-h"><h2>${esc(dayTitle(t))}</h2><span class="muted">Ekran 30 sn'de bir kendini yeniler · ${nowTxt}</span></div>
+    <div class="kpis">
+      <div class="card kpi"><div class="k">Bugünkü iş</div><div class="v">${live.length}</div></div>
+      <div class="card kpi ${waiting.length ? "warn" : ""}"><div class="k">Şoför bekliyor</div><div class="v">${waiting.length}</div></div>
+      <div class="card kpi ok"><div class="k">Yolda</div><div class="v">${onRoad.length}</div></div>
+      <div class="card kpi ${alerts.length ? "bad" : ""}"><div class="k">Uçuş uyarısı</div><div class="v">${alerts.length}</div></div>
+      <div class="card kpi"><div class="k">Bugün hak ediş</div><div class="v" style="font-size:22px;padding-top:5px">${esc(feeSum(live))}</div></div>
+    </div>
+    <div class="ops">
+      <section class="card main">
+        <div class="sec-h"><h3>Bugünün işleri</h3><span class="muted" style="margin-left:auto;font-size:13px">Satıra tıkla: detay, şoför ata</span></div>
+        ${rows.length ? `<div class="tbl-wrap"><table class="ops-t">
+          <thead><tr><th>Saat</th><th>Yolcu</th><th>Güzergâh</th><th>Uçuş</th><th>Şoför</th><th>Durum</th></tr></thead>
+          <tbody>${rows.map((r) => `
+            <tr class="row ${["taslak", "bekliyor"].includes(r.status) || flightBad(r) ? "attn" : ""}" data-id="${esc(r.id)}" tabindex="0">
+              <td class="t">${localParts(r.pickup_at).time}<div class="muted" style="font-size:12px;font-weight:400">#${r.no}</div></td>
+              <td>${ccOf(r, pasMap)}${esc(r.customer_name)}${r.passenger_count > 1 ? ` <span class="muted">· ${r.passenger_count}</span>` : ""}</td>
+              <td>${esc(r.pickup_name)} <span class="muted">→</span> ${esc(r.dropoff_name)}</td>
+              <td>${flightChip(r) || '<span class="muted">—</span>'}</td>
+              <td>${r.driver?.full_name ? esc(r.driver.full_name) : `<b style="color:var(--warn)">${r.status === "bekliyor" ? "Havuzda" : "Şoför yok"}</b>`}</td>
+              <td><span class="chip st-${r.status}">${STATUS[r.status]}</span></td>
+            </tr>`).join("")}</tbody></table></div>` : `<p class="empty">Bugün iş yok.</p>`}
+      </section>
+      <aside>
+        ${alerts.length ? `<div class="card alert"><h3 style="color:var(--bad);margin-bottom:6px">Uçuş uyarısı</h3>
+          ${alerts.map((r) => `<div class="msg"><a href="#" data-open="${esc(r.id)}">#${r.no} ${esc(r.customer_name)}</a> · alış ${localParts(r.pickup_at).time}<br>${flightChip(r)}</div>`).join("")}</div>` : ""}
+        <div class="card"><h3 style="margin-bottom:6px">Şoförler şu an</h3>
+          ${drvState.length ? drvState.map((x) => `<div class="drv-row"><span class="dot ${x.cls}"></span><b style="font-weight:600">${esc(x.d.full_name)}</b><span class="muted" style="margin-left:auto;font-size:13px">${esc(x.txt)}</span></div>`).join("") : '<p class="muted">Aktif şoför yok.</p>'}
+        </div>
+        <div class="card"><h3 style="margin-bottom:6px">Son hareketler</h3>
+          ${msgs.length ? msgs.map((a) => { const [ic, label] = ACTIONS[a.action] || ["•", a.action];
+            return `<div class="msg"><b style="font-weight:600">${esc(a.actor_name)}</b> <span class="muted">· ${localParts(a.at).time}${a.res_no ? ` · #${a.res_no}` : ""}</span><br>${ic} ${esc(label)}${a.detail ? `: ${esc(a.detail)}` : ""}</div>`; }).join("") : '<p class="muted">Bugün henüz hareket yok.</p>'}
+        </div>
+      </aside>
+    </div>`;
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  app.querySelectorAll("tr.row").forEach((el) => {
+    el.onclick = () => openReservation(byId.get(el.dataset.id));
+    el.onkeydown = (e) => { if (e.key === "Enter") openReservation(byId.get(el.dataset.id)); };
+  });
+  app.querySelectorAll("[data-open]").forEach((el) => (el.onclick = (e) => { e.preventDefault(); openReservation(byId.get(el.dataset.open)); }));
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(() => { if (!document.querySelector(".sheet-bg") && document.visibilityState === "visible") renderOps(); }, 30000);
+}
+
+// ───── İş akışı panosu (masaüstü): şoförü işin üstüne sürükle → ata ─────
+async function renderBoard() {
+  const t = todayLocal();
+  const ranges = { today: [t, addDays(t, 1)], tomorrow: [addDays(t, 1), addDays(t, 2)], week: [t, addDays(t, 7)] };
+  const [a, b] = ranges[state.boardRange];
+  app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
+  const [rows, drivers, pas] = await Promise.all([
+    api.reservations(localToIso(a, "00:00"), localToIso(b, "00:00")), api.drivers(), api.passengers().catch(() => []),
+  ]).catch((e) => { app.innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return []; });
+  if (!rows) return;
+  if (state.tab !== "list" || state.view !== "board") return;
+  const pasMap = new Map(pas.map((p) => [p.id, p]));
+  const cols = [
+    ["Şoför bekliyor", rows.filter((r) => ["taslak", "bekliyor"].includes(r.status))],
+    ["Atandı", rows.filter((r) => r.status === "atandi")],
+    ["Yolda", rows.filter((r) => r.status === "alindi")],
+    ["Bitti", rows.filter((r) => r.status === "tamamlandi")],
+  ];
+  const active = drivers.filter((d) => d.active);
+  const load = (d) => rows.filter((r) => r.driver_id === d.id && ["atandi", "alindi"].includes(r.status)).length;
+  const card = (r) => `
+    <div class="card bcard" data-id="${esc(r.id)}" tabindex="0" ${["taslak", "bekliyor", "atandi"].includes(r.status) ? 'data-drop="1"' : ""}>
+      <div class="top"><b>${localParts(r.pickup_at).time}</b>${state.boardRange !== "today" ? `<span class="muted">${esc(dayTitle(localParts(r.pickup_at).date))}</span>` : ""}<span class="muted">#${r.no}</span><span style="margin-left:auto">${ccOf(r, pasMap)}</span></div>
+      <div style="font-weight:600">${esc(r.customer_name)}${r.passenger_count > 1 ? ` · ${r.passenger_count} kişi` : ""}</div>
+      <div class="rt">${esc(r.pickup_name)} → ${esc(r.dropoff_name)}</div>
+      ${flightChip(r) ? `<div>${flightChip(r)}</div>` : ""}
+      <div>${r.driver?.full_name ? esc(r.driver.full_name) : `<span style="color:var(--warn)">${r.status === "bekliyor" ? "Havuzda" : "Şoför yok"}</span>`} <span class="muted">· ${fee(r)}</span></div>
+    </div>`;
+  app.innerHTML = `
+    <div class="ops-h">
+      <div class="seg" style="margin:0;width:auto">${[["today", "Bugün"], ["tomorrow", "Yarın"], ["week", "7 gün"]]
+        .map(([k, l]) => `<button data-r="${k}" class="${state.boardRange === k ? "on" : ""}" style="padding:6px 14px">${l}</button>`).join("")}</div>
+      <span class="muted">Şoförü bir işin üstüne sürükleyip bırak: iş ona atanır, WhatsApp'tan bildirilir.</span>
+    </div>
+    <div class="pool"><b style="font-size:14px">Şoförler</b>
+      ${active.map((d) => `<div class="dchip" draggable="true" data-drv="${esc(d.id)}" title="Sürükle"><span class="av">${esc(initials(d.full_name))}</span>${esc(d.full_name)}<small>· ${load(d) ? `${load(d)} iş` : "boşta"}</small></div>`).join("") || '<span class="muted">Aktif şoför yok</span>'}
+    </div>
+    <div class="board">${cols.map(([title, list]) => `
+      <section class="col"><h3>${title}<span class="n">${list.length}</span></h3>${list.map(card).join("") || '<p class="muted" style="font-size:13px;margin:4px">—</p>'}</section>`).join("")}
+    </div>`;
+  app.querySelectorAll(".seg button").forEach((x) => (x.onclick = () => { state.boardRange = x.dataset.r; renderBoard(); }));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  app.querySelectorAll(".bcard").forEach((el) => {
+    el.onclick = () => openReservation(byId.get(el.dataset.id));
+    el.onkeydown = (e) => { if (e.key === "Enter") openReservation(byId.get(el.dataset.id)); };
+  });
+  const drops = [...app.querySelectorAll(".bcard[data-drop]")];
+  app.querySelectorAll(".dchip").forEach((ch) => {
+    ch.ondragstart = (e) => { e.dataTransfer.setData("text/plain", ch.dataset.drv); e.dataTransfer.effectAllowed = "move"; ch.classList.add("dragging"); drops.forEach((d) => d.classList.add("drop-ok")); };
+    ch.ondragend = () => { ch.classList.remove("dragging"); drops.forEach((d) => d.classList.remove("drop-ok", "drop-on")); };
+  });
+  drops.forEach((el) => {
+    el.ondragover = (e) => { e.preventDefault(); el.classList.add("drop-on"); };
+    el.ondragleave = () => el.classList.remove("drop-on");
+    el.ondrop = async (e) => {
+      e.preventDefault(); el.classList.remove("drop-on");
+      const r = byId.get(el.dataset.id), d = active.find((x) => x.id === e.dataTransfer.getData("text/plain"));
+      if (!r || !d || r.driver_id === d.id) return;
+      if (!(await ask(`#${r.no} ${r.customer_name} (${localParts(r.pickup_at).time}) ${d.full_name} adlı şoföre atansın mı? WhatsApp'tan bildirilir.`, "Ata"))) return;
+      try {
+        const out = await api.assign(r.id, d.id);
+        const w = (out && out.warnings) || [];
+        toast(w.length ? "Atandı. ⚠️ " + w.join(" ") : `#${r.no} → ${d.full_name}`);
+        renderBoard();
+      } catch (err) { toast(err.message); }
+    };
+  });
 }
 
 async function openReservation(r) {
@@ -733,7 +982,7 @@ async function openReservation(r) {
         const out = await api.assign(r.id, v);
         const w = (out && out.warnings) || [];
         toast(w.length ? "Atandı. ⚠️ " + w.join(" ") : "Şoför atandı, WhatsApp'tan bildirildi");
-        close(); renderList();
+        close(); refreshList();
       } catch (e) { toast(e.message); }
     };
     const rpBtn = $("#rpBtn", el);
@@ -742,11 +991,11 @@ async function openReservation(r) {
       if (!(fee >= 0)) return toast("Tutar hatalı");
       const changed = fee !== Number(r.driver_fee);
       if (!(await ask(`#${r.no} ${changed ? TL(fee) + " hak edişle" : "aynı fiyatla (" + TL(fee) + ")"} havuza gönderilsin mi?`, "Havuza gönder"))) return;
-      try { await api.repool(r.id, fee); toast(`#${r.no} havuza gönderildi 📣`); close(); renderList(); } catch (e) { toast(e.message); }
+      try { await api.repool(r.id, fee); toast(`#${r.no} havuza gönderildi 📣`); close(); refreshList(); } catch (e) { toast(e.message); }
     };
     $("#cnl", el).onclick = async () => {
       if (!(await ask(`#${r.no} iptal edilsin mi? Atanmış şoföre WhatsApp'tan haber gider.`, "İptal et", true))) return;
-      try { await api.cancel(r.id); toast("İptal edildi"); close(); renderList(); } catch (e) { toast(e.message); }
+      try { await api.cancel(r.id); toast("İptal edildi"); close(); refreshList(); } catch (e) { toast(e.message); }
     };
   });
 }
