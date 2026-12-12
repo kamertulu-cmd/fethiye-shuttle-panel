@@ -9,8 +9,8 @@
 <script>
   // Kurulumda doldurulur. Boş bırakılırsa panel DEMO modunda (örnek verilerle) açılır.
   window.SHUTTLE_CONFIG = {
-    supabaseUrl: "https://zmdomdgpismfydtlmhyh.supabase.co",
-    supabaseAnonKey: "sb_publishable_vuj8miosH4AKN5jjyCiGLA_T6NHVUSZ", // tarayıcıya açık (public) anahtar; veriyi RLS korur
+    supabaseUrl: "https://zmdomdgpismfydtlmhyh.supabase.co",      // https://xxxx.supabase.co
+    supabaseAnonKey: "sb_publishable_vuj8miosH4AKN5jjyCiGLA_T6NHVUSZ",  // Supabase → Project Settings → API → anon public key
   };
 </script>
 <style>
@@ -260,7 +260,18 @@ const DIAL = [["90", "TR"], ["44", "GB"], ["49", "DE"], ["43", "AT"], ["41", "CH
   ["994", "AZ"], ["33", "FR"], ["32", "BE"], ["34", "ES"], ["52", "MX"], ["98", "IR"], ["93", "AF"], ["1", "US"], ["353", "IE"], ["31", "NL"], ["39", "IT"], ["46", "SE"]]
   .sort((a, b) => b[0].length - a[0].length);
 const countryOfPhone = (p) => (DIAL.find(([c]) => String(p || "").startsWith(c)) || [])[1] || null;
-const langOf = (p) => (p.lang && LANGS[p.lang]) ? p.lang : (LANG_OF[(p.nationality || countryOfPhone(p.phone) || "").toUpperCase()] || "en");
+// Mesaj dili: kartta seçilen dil, yoksa uyruk. Telefon numarası dili/uyruğu belirlemez (yabancı yolcu Türk hattı kullanabilir).
+const langOf = (p) => (p.lang && LANGS[p.lang]) ? p.lang : (LANG_OF[(p.nationality || "").toUpperCase()] || "en");
+const countryOpts = (sel) => Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr"))
+  .map(([c, n]) => `<option value="${c}" ${sel === c ? "selected" : ""}>${flag(c)} ${esc(n)}</option>`).join("");
+/** Telefonun nasıl kaydedileceğini gösterir (yanlış yazılmış numara kaydetmeden görülsün) */
+const phoneEcho = (raw) => {
+  if (!String(raw || "").trim()) return "";
+  const p = normPhone(raw);
+  if (!p) return "⚠️ Numara anlaşılamadı";
+  const c = countryOfPhone(p);
+  return `Kaydedilecek: ${prettyPhone(p)}${c && COUNTRIES[c] ? ` · ${COUNTRIES[c]} hattı` : ""}`;
+};
 const flag = (cc) => cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "🏳️";
 const kmText = (r) => r.distance_km != null ? `${Number(r.distance_km).toLocaleString("tr-TR")} km${r.duration_min ? ` · ~${r.duration_min} dk` : ""}` : "";
 /** Liste/ detay için uçuş rozeti: rötar, erken iniş, iptal */
@@ -758,9 +769,10 @@ async function renderNew() {
       </div>
       <label class="fl req"><span>Yolcu adı soyadı</span><input name="customer_name" required></label>
       <div class="row2">
-        <label class="fl"><span>Telefon <small>${co?.share_passenger_phone ? "(şoför görür)" : "(şoföre gitmez)"}${co?.notify_passenger ? " · yolcuya şoför bilgisi gider" : ""}</small></span><input name="customer_phone" type="tel" inputmode="tel" placeholder="+44 7700 … / 0532 …"></label>
-        <label class="fl"><span>Kişi sayısı</span><input name="passenger_count" type="number" min="1" inputmode="numeric"></label>
+        <label class="fl"><span>Telefon <small>${co?.share_passenger_phone ? "(şoför görür)" : "(şoföre gitmez)"}${co?.notify_passenger ? " · yolcuya şoför bilgisi gider" : ""}</small></span><input name="customer_phone" type="tel" inputmode="tel" placeholder="+44 7700 … / 0532 …"><small class="muted" id="phEcho"></small></label>
+        <label class="fl req" id="natWrap"><span>Uyruk <small>(mesaj dili)</small></span><select name="nationality"><option value="">— seçin —</option>${countryOpts("")}</select></label>
       </div>
+      <label class="fl"><span>Kişi sayısı</span><input name="passenger_count" type="number" min="1" inputmode="numeric"></label>
       <div class="row2">
         <label class="fl"><span>Uçuş kodu</span><input name="flight_no" placeholder="TK2554"></label>
         <label class="fl ${feeMode === "none" ? "" : "req"}" ${feeMode === "none" ? 'style="display:none"' : ""}><span>Şoför hak edişi${feeMode === "km" ? ` <small>(km × ${esc(String(co.km_rate || 0))} ${CUR[co.fee_currency] || "TL"})</small>` : ""}</span><span style="display:flex;gap:6px"><input name="driver_fee" type="number" min="0" step="1" inputmode="decimal" ${feeMode === "none" ? 'value="0"' : "required"} style="flex:1">
@@ -852,6 +864,7 @@ async function updateDistance(form) {
 
 function setupPassengerPick(form) {
   const q = $("#pasQ"), sugg = $("#pasSugg");
+  form.elements.customer_phone.addEventListener("input", () => { $("#phEcho").textContent = phoneEcho(form.elements.customer_phone.value); });
   q.oninput = () => {
     const n = q.value.trim().toLocaleLowerCase("tr"), digits = n.replace(/\D/g, "");
     if (n.length < 2) { sugg.hidden = true; return; }
@@ -872,10 +885,12 @@ function choosePassenger(form, p) {
   form._passenger = p; form._newPassenger = false;
   form.elements.customer_name.value = p.full_name;
   if (p.phone) form.elements.customer_phone.value = prettyPhone(p.phone);
+  $("#phEcho").textContent = "";
+  $("#natWrap").style.display = "none"; form.elements.nationality.value = p.nationality || "";
   const box = $("#pasChosen");
   box.hidden = false; $("#pasQ").closest("label").style.display = "none";
   box.innerHTML = `<span>${flag(p.nationality)} <b>${esc(p.full_name)}</b> · mesaj dili ${LANGS[langOf(p)]}${p.note ? `<br><small class="muted">${esc(p.note)}</small>` : ""}</span><button type="button" class="btn" style="padding:4px 10px">Değiştir</button>`;
-  box.querySelector("button").onclick = () => { form._passenger = null; box.hidden = true; $("#pasQ").closest("label").style.display = ""; $("#pasQ").value = ""; $("#pasQ").focus(); };
+  box.querySelector("button").onclick = () => { form._passenger = null; box.hidden = true; $("#natWrap").style.display = ""; $("#pasQ").closest("label").style.display = ""; $("#pasQ").value = ""; $("#pasQ").focus(); };
 }
 
 async function toggleRecording() {
@@ -936,6 +951,7 @@ async function save(form) {
   if (new Date(pickupAt).getTime() < Date.now() - 15 * 60e3) return toast("Alış saati geçmişte kalıyor");
   const phone = v.customer_phone ? normPhone(v.customer_phone) : null;
   if (v.customer_phone && !phone) return toast("Telefon numarası anlaşılamadı");
+  if (!form._passenger && v.customer_name?.trim() && !v.nationality) return toast("Yolcunun uyruğunu seçin (mesaj dili buna göre)");
   const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(s || "");
   const row = {
     pickup_at: pickupAt,
@@ -951,11 +967,11 @@ async function save(form) {
   if (form._dist) Object.assign(row, { distance_km: form._dist.km, duration_min: form._dist.min, distance_source: form._dist.source });
   const btn = $("#save"); btn.disabled = true; btn.textContent = "Gönderiliyor…";
   try {
-    // Yolcu kartı: seçildiyse bağla; yeni yazıldıysa kart açılır (uyruk telefondan tahmin edilir, sonra kartta düzeltilebilir)
+    // Yolcu kartı: seçildiyse bağla; yeni yazıldıysa formdaki uyrukla kart açılır
     let pas = form._passenger || null;
     if (!pas && row.customer_name) {
       const same = (state.passengers || []).find((p) => (phone && p.phone === phone) || (!phone && p.full_name.toLocaleLowerCase("tr") === row.customer_name.toLocaleLowerCase("tr")));
-      pas = same || await api.savePassenger({ full_name: row.customer_name, phone, nationality: countryOfPhone(phone) });
+      pas = same || await api.savePassenger({ full_name: row.customer_name, phone, nationality: v.nationality || null });
     }
     if (pas) row.passenger_id = pas.id;
     const out = await api.create(row, true);
@@ -1025,15 +1041,14 @@ async function openPassenger(p) {
 }
 
 function editPassenger(p) {
-  const opts = Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr"))
-    .map(([c, n]) => `<option value="${c}" ${p?.nationality === c ? "selected" : ""}>${flag(c)} ${esc(n)}</option>`).join("");
+  const opts = countryOpts(p?.nationality);
   sheet(`
     <h2>${p ? "Yolcu kartını düzenle" : "Yeni yolcu kartı"}</h2>
     <form class="f" id="pF" style="padding:12px 0">
       <label class="fl req"><span>Ad soyad</span><input name="full_name" value="${esc(p?.full_name || "")}" required></label>
-      <label class="fl"><span>Telefon (WhatsApp)</span><input name="phone" type="tel" value="${esc(p?.phone ? prettyPhone(p.phone) : "")}" placeholder="+49 151 … / 0532 …"></label>
+      <label class="fl"><span>Telefon (WhatsApp)</span><input name="phone" type="tel" value="${esc(p?.phone ? prettyPhone(p.phone) : "")}" placeholder="+49 151 … / 0532 …"><small class="muted" id="phEcho2"></small></label>
       <div class="row2">
-        <label class="fl"><span>Uyruk</span><select name="nationality"><option value="">— seçin —</option>${opts}</select></label>
+        <label class="fl req"><span>Uyruk</span><select name="nationality" required><option value="">— seçin —</option>${opts}</select></label>
         <label class="fl"><span>Mesaj dili</span><select name="lang"><option value="">Uyruğa göre</option>
           ${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${p?.lang === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       </div>
@@ -1045,10 +1060,9 @@ function editPassenger(p) {
     </form>`, (el, close) => {
     const f = $("#pF", el);
     const hint = () => {
-      const ph = f.phone.value ? normPhone(f.phone.value) : null;
-      const nat = f.nationality.value || countryOfPhone(ph);
-      if (!f.nationality.value && nat && COUNTRIES[nat]) f.nationality.value = nat;
-      $("#langHint", el).textContent = `Şoför bilgisi yolcuya ${LANGS[langOf({ lang: f.lang.value, nationality: f.nationality.value, phone: ph })]} gönderilir.`;
+      $("#phEcho2", el).textContent = phoneEcho(f.phone.value);
+      $("#langHint", el).textContent = f.lang.value || f.nationality.value
+        ? `Şoför bilgisi yolcuya ${LANGS[langOf({ lang: f.lang.value, nationality: f.nationality.value })]} gönderilir.` : "Mesaj dili uyruğa göre seçilir.";
     };
     f.phone.oninput = hint; f.nationality.onchange = hint; f.lang.onchange = hint; hint();
     f.onsubmit = async (e) => {
