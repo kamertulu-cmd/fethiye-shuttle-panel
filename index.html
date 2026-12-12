@@ -185,6 +185,7 @@
   <div class="logo">FS</div>
   <h1>Fethiye Shuttle</h1>
   <span class="badge" id="demoBadge" hidden>DEMO</span>
+  <select id="coSwitch" hidden title="Firma" style="width:auto;max-width:46vw;margin-left:auto;padding:6px 8px;font-size:13px"></select>
   <button class="link-btn" id="logout" hidden>Çıkış</button>
 </header>
 <main class="wrap" id="app"></main>
@@ -383,6 +384,8 @@ function demoApi() {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   return {
     async session() { return { email: "demo@fethiyeshuttle" }; },
+    async companies() { return []; },
+    async switchCompany() {},
     async login() {}, async logout() {},
     async reservations(from, to) {
       return res.filter((r) => r.pickup_at >= from && r.pickup_at < to).sort((a, b) => a.pickup_at.localeCompare(b.pickup_at)).map(withDriver);
@@ -498,6 +501,9 @@ async function realApi() {
       return { email: session.user.email };
     },
     async login(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
+    // Birden fazla firmanın yöneticisi: firma seçici
+    async companies() { return must(await sb.rpc("my_companies")) || []; },
+    async switchCompany(id) { must(await sb.rpc("set_active_company", { p_company: id })); },
     async logout() { await sb.auth.signOut(); },
     async reservations(from, to) {
       return must(await sb.from("reservations").select("*, driver:drivers!reservations_driver_id_fkey(id, full_name, phone)")
@@ -580,7 +586,21 @@ async function boot() {
   try { s = await api.session(); } catch (e) { return showLogin(e.message); }
   if (!s) return showLogin();
   $("#top").hidden = false; $("#tabs").hidden = false; $("#logout").hidden = DEMO;
+  await setupCompanySwitch();
   go(state.tab);
+}
+
+/** Kişi birden fazla firmanın yöneticisiyse üstte firma seçici: seçilen firmanın kayıtları görünür */
+async function setupCompanySwitch() {
+  const sel = $("#coSwitch");
+  const list = await api.companies().catch(() => []);
+  sel.hidden = list.length < 2;
+  if (sel.hidden) return;
+  sel.innerHTML = list.map((c) => `<option value="${c.id}" ${c.current ? "selected" : ""} ${c.active ? "" : "disabled"}>🏢 ${esc(c.name || "Adsız firma")}${c.active ? "" : " (durduruldu)"}</option>`).join("");
+  sel.onchange = async () => {
+    try { await api.switchCompany(sel.value); await api.session(); toast(`🏢 ${sel.selectedOptions[0].textContent.replace("🏢 ", "")}`); go(state.tab); }
+    catch (e) { toast(e.message); }
+  };
 }
 
 function showLogin(error) {
