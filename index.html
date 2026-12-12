@@ -71,6 +71,15 @@
   .res .route { font-weight: 600; }
   .res .route .arrow { color: var(--muted); font-weight: 400; margin: 0 4px; }
   .res .meta { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  [hidden] { display: none !important; }
+  .fl-chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; background: var(--info-soft); color: var(--info); }
+  .fl-chip.late { background: var(--bad-soft); color: var(--bad); } .fl-chip.early { background: var(--warn-soft); color: var(--warn); }
+  .km-box { font-size: 13px; color: var(--muted); padding: 6px 2px 0; } .km-box b { color: var(--ink); }
+  .pas-pick { position: relative; } .pas-chosen { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
+    border: 1px solid var(--accent); border-radius: 10px; background: var(--accent-soft); font-size: 14px; }
+  .hist { margin-top: 14px; } .hist .it { display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+  .hist .it .t { color: var(--muted); font-variant-numeric: tabular-nums; } .hist .it .d { color: var(--muted); white-space: pre-wrap; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
   .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
   .st-taslak { background: var(--line); color: var(--muted); }
   .st-bekliyor { background: var(--warn-soft); color: var(--warn); }
@@ -183,6 +192,7 @@
   <div class="inner">
     <button data-tab="list" class="on"><span class="ic">🗓️</span>Transferler</button>
     <button data-tab="new" class="new"><span class="ic">＋</span>Yeni</button>
+    <button data-tab="passengers"><span class="ic">👥</span>Yolcular</button>
     <button data-tab="drivers"><span class="ic">🚐</span>Şoförler</button>
     <button data-tab="activity"><span class="ic">🕘</span>Hareketler</button>
     <button data-tab="summary"><span class="ic">📊</span>Özet</button>
@@ -235,6 +245,36 @@ const dayTitle = (date) => {
   return base;
 };
 const STATUS = { taslak: "Taslak", bekliyor: "Havuzda", atandi: "Atandı", alindi: "Yolda", tamamlandi: "Tamamlandı", iptal: "İptal" };
+// Yolcu kartı: uyruk → mesaj dili (sunucudaki passenger.ts ile aynı kural; desteklenmeyen uyruk İngilizce)
+const COUNTRIES = { TR: "Türkiye", GB: "Birleşik Krallık", IE: "İrlanda", US: "ABD", CA: "Kanada", AU: "Avustralya", DE: "Almanya", AT: "Avusturya", CH: "İsviçre",
+  NL: "Hollanda", BE: "Belçika", FR: "Fransa", IT: "İtalya", ES: "İspanya", PT: "Portekiz", SE: "İsveç", NO: "Norveç", DK: "Danimarka", PL: "Polonya", RO: "Romanya",
+  BG: "Bulgaristan", GR: "Yunanistan", RU: "Rusya", UA: "Ukrayna", BY: "Belarus", KZ: "Kazakistan", UZ: "Özbekistan", AZ: "Azerbaycan", GE: "Gürcistan", IR: "İran",
+  AF: "Afganistan", IQ: "Irak", SA: "Suudi Arabistan", AE: "BAE", KW: "Kuveyt", QA: "Katar", BH: "Bahreyn", OM: "Umman", JO: "Ürdün", LB: "Lübnan", EG: "Mısır",
+  LY: "Libya", DZ: "Cezayir", MA: "Fas", TN: "Tunus", IL: "İsrail", MX: "Meksika", AR: "Arjantin", CO: "Kolombiya", CL: "Şili" };
+const LANGS = { tr: "Türkçe", en: "İngilizce", ar: "Arapça", ru: "Rusça", de: "Almanca", fr: "Fransızca", es: "İspanyolca", fa: "Farsça" };
+const LANG_OF = { TR: "tr", CY: "tr", AZ: "tr", DE: "de", AT: "de", CH: "de", LI: "de", RU: "ru", BY: "ru", KZ: "ru", KG: "ru", UZ: "ru", TM: "ru", TJ: "ru", MD: "ru", UA: "ru", AM: "ru", GE: "ru",
+  FR: "fr", BE: "fr", LU: "fr", MC: "fr", SN: "fr", ES: "es", MX: "es", AR: "es", CO: "es", CL: "es", PE: "es", VE: "es", IR: "fa", AF: "fa" };
+for (const c of ["SA", "AE", "KW", "QA", "BH", "OM", "IQ", "JO", "EG", "LB", "LY", "DZ", "MA", "TN", "SY", "YE", "SD", "PS"]) LANG_OF[c] = "ar";
+const DIAL = [["90", "TR"], ["44", "GB"], ["49", "DE"], ["43", "AT"], ["41", "CH"], ["966", "SA"], ["971", "AE"], ["965", "KW"], ["974", "QA"], ["973", "BH"], ["968", "OM"],
+  ["964", "IQ"], ["962", "JO"], ["20", "EG"], ["961", "LB"], ["218", "LY"], ["213", "DZ"], ["212", "MA"], ["216", "TN"], ["7", "RU"], ["375", "BY"], ["998", "UZ"], ["380", "UA"],
+  ["994", "AZ"], ["33", "FR"], ["32", "BE"], ["34", "ES"], ["52", "MX"], ["98", "IR"], ["93", "AF"], ["1", "US"], ["353", "IE"], ["31", "NL"], ["39", "IT"], ["46", "SE"]]
+  .sort((a, b) => b[0].length - a[0].length);
+const countryOfPhone = (p) => (DIAL.find(([c]) => String(p || "").startsWith(c)) || [])[1] || null;
+const langOf = (p) => (p.lang && LANGS[p.lang]) ? p.lang : (LANG_OF[(p.nationality || countryOfPhone(p.phone) || "").toUpperCase()] || "en");
+const flag = (cc) => cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "🏳️";
+const kmText = (r) => r.distance_km != null ? `${Number(r.distance_km).toLocaleString("tr-TR")} km${r.duration_min ? ` · ~${r.duration_min} dk` : ""}` : "";
+/** Liste/ detay için uçuş rozeti: rötar, erken iniş, iptal */
+function flightChip(r) {
+  if (!r.flight_no) return "";
+  const m = r.flight_alert_min, st = r.flight_status;
+  if (["Canceled", "CanceledUncertain"].includes(st)) return `<span class="fl-chip late">✈️ ${esc(r.flight_no)} iptal</span>`;
+  if (st === "Diverted") return `<span class="fl-chip late">✈️ ${esc(r.flight_no)} başka havalimanına</span>`;
+  if (st === "NotFound") return `<span class="fl-chip late">✈️ ${esc(r.flight_no)} bulunamadı</span>`;
+  const eta = r.flight_eta ? ` · iniş ${localParts(r.flight_eta).time}` : "";
+  if (m != null && m >= 20 && m !== 9999) return `<span class="fl-chip late">✈️ ${esc(r.flight_no)} rötar +${m} dk${eta}</span>`;
+  if (m != null && m <= -20) return `<span class="fl-chip early">✈️ ${esc(r.flight_no)} erken ${m} dk${eta}</span>`;
+  return `<span class="fl-chip">✈️ ${esc(r.flight_no)}${st === "Arrived" ? " indi" : ""}${eta}</span>`;
+}
 const prettyPhone = (p) => !p ? "" : (p.startsWith("90") && p.length === 12 ? `0${p.slice(2, 5)} ${p.slice(5, 8)} ${p.slice(8, 10)} ${p.slice(10)}` : "+" + p);
 const normPhone = (raw) => {
   if (!raw) return null;
@@ -276,7 +316,13 @@ function sheet(html, onMount) {
 const CFG = window.SHUTTLE_CONFIG || {};
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseAnonKey;
 
-const demoCompany = { id: "demo", name: "İnan Turizm" };
+const demoCompany = { id: "demo", name: "İnan Turizm", notify_passenger: true, share_passenger_phone: false, fee_mode: "manual", km_rate: 25, km_min_fee: 600, fee_currency: "TRY" };
+const demoPassengers = [
+  { id: "ps1", full_name: "Anna Schmidt", phone: "4915112345678", nationality: "DE", lang: null, note: "Diş tedavisi, 5 gün" },
+  { id: "ps2", full_name: "Thomas Müller", phone: "4917612345678", nationality: "DE", lang: null, note: null },
+  { id: "ps3", full_name: "Sarah Johnson", phone: "447700900123", nationality: "GB", lang: null, note: "Refakatçi: eşi" },
+  { id: "ps4", full_name: "Elena Petrova", phone: "79161234567", nationality: "RU", lang: null, note: null },
+];
 const ME = { name: "İnan" };
 /** Ayrılma eki (sunucudaki ablative ile aynı kural): İnan'dan, Kamer'den, Ahmet'ten */
 function ablative(w) {
@@ -304,13 +350,13 @@ function demoApi() {
     source: "panel", pickup_lat: o.from.lat, pickup_lng: o.from.lng, dropoff_lat: o.to.lat, dropoff_lng: o.to.lng,
     pickup_name: o.from.name, dropoff_name: o.to.name, ...o });
   const res = [
-    mk({ pickup_at: at(-1, "14:00"), from: P.dlm, to: P.hil, customer_name: "Sarah Johnson", passenger_count: 3, driver_fee: 1500, customer_price: 50, customer_currency: "EUR", customer_price_try: 2780, driver_id: "d1", status: "tamamlandi", source: "whatsapp_ses" }),
+    mk({ pickup_at: at(-1, "14:00"), from: P.dlm, to: P.hil, customer_name: "Sarah Johnson", passenger_id: "ps3", passenger_count: 3, driver_fee: 1500, customer_price: 50, customer_currency: "EUR", customer_price_try: 2780, driver_id: "d1", status: "tamamlandi", source: "whatsapp_ses" }),
     mk({ pickup_at: at(0, "07:15"), from: P.lib, to: P.dlm, customer_name: "Ahmet Yılmaz", customer_phone: "905321234567", passenger_count: 2, driver_fee: 1500, customer_price: 2500, customer_currency: "TRY", customer_price_try: 2500, driver_id: "d2", status: "tamamlandi", source: "whatsapp_ses" }),
-    mk({ pickup_at: new Date(now.getTime() + 25 * 60e3).toISOString(), from: P.dlm, to: P.calis, customer_name: "Thomas Müller", flight_no: "PC1182", passenger_count: 4, driver_fee: 1400, driver_id: "d1", status: "alindi" }),
-    mk({ pickup_at: at(0, "18:30"), from: P.yacht, to: P.dlm, customer_name: "Elena Petrova", passenger_count: 2, driver_fee: 1300, driver_id: "d3", status: "atandi", note: "Bebek koltuğu", source: "whatsapp_ses" }),
+    mk({ pickup_at: new Date(now.getTime() + 25 * 60e3).toISOString(), from: P.dlm, to: P.calis, customer_name: "Thomas Müller", passenger_id: "ps2", flight_no: "PC1182", flight_status: "Delayed", flight_alert_min: 35, flight_eta: new Date(now.getTime() + 60 * 60e3).toISOString(), distance_km: 17.4, duration_min: 22, passenger_count: 4, driver_fee: 1400, driver_id: "d1", status: "alindi" }),
+    mk({ pickup_at: at(0, "18:30"), from: P.yacht, to: P.dlm, customer_name: "Elena Petrova", passenger_id: "ps4", passenger_count: 2, driver_fee: 1300, driver_id: "d3", status: "atandi", note: "Bebek koltuğu", source: "whatsapp_ses" }),
     mk({ pickup_at: at(0, "21:00"), from: P.dlm, to: P.ölü, customer_name: "James Brown", flight_no: "BA2716", passenger_count: 2, driver_fee: 1600, driver_id: null, status: "bekliyor" }),
     mk({ pickup_at: at(1, "09:30"), from: P.lib, to: P.dlm, customer_name: "Mustafa Şahin", customer_phone: "905339876543", passenger_count: 1, driver_fee: 1500, driver_id: "d2", status: "atandi", source: "whatsapp_ses" }),
-    mk({ pickup_at: at(1, "13:45"), from: P.hisar, to: P.dlm, customer_name: "Anna Schmidt", passenger_count: 5, driver_fee: 1800, driver_id: null, status: "bekliyor" }),
+    mk({ pickup_at: at(1, "13:45"), from: P.hisar, to: P.dlm, customer_name: "Anna Schmidt", passenger_id: "ps1", passenger_count: 5, driver_fee: 1800, driver_id: null, status: "bekliyor" }),
     mk({ pickup_at: at(2, "06:00"), from: P.calis, to: P.dlm, customer_name: "Oliver Smith", passenger_count: 2, driver_fee: 1200, driver_id: "d4", status: "atandi" }),
   ];
   const ledger = [
@@ -381,6 +427,27 @@ function demoApi() {
     },
     async company() { return { ...demoCompany }; },
     async setCompany(id, name) { demoCompany.name = name; },
+    async setCompanySettings(id, patch) { Object.assign(demoCompany, patch); },
+    async passengers() { return demoPassengers.slice().sort((a, b) => a.full_name.localeCompare(b.full_name, "tr")); },
+    async savePassenger(p) {
+      if (p.id) { Object.assign(demoPassengers.find((x) => x.id === p.id), p); return p; }
+      const n = { ...p, id: "ps" + (demoPassengers.length + 1) }; demoPassengers.push(n); return n;
+    },
+    async deletePassenger(id) { demoPassengers.splice(demoPassengers.findIndex((x) => x.id === id), 1); },
+    async passengerJobs(id) { return res.filter((r) => r.passenger_id === id).map(withDriver); },
+    async history(id) {
+      const r = res.find((x) => x.id === id); if (!r) return [];
+      const h = [{ at: r.pickup_at, actor_name: "İnan", role: "panel", action: "kayit", detail: `${r.pickup_name} → ${r.dropoff_name}` }];
+      if (r.driver_id) h.push({ at: r.pickup_at, actor_name: "Sistem", role: "sistem", action: "yolcuya_bilgi", detail: "Şoför ve araç bilgisi yolcuya gönderildi" });
+      if (r.status === "alindi") h.push({ at: new Date().toISOString(), actor_name: "Mehmet Kaya", role: "sofor", action: "sofor_sesli_mesaj", detail: "Yolcu bagajı fazla, 10 dakika gecikebiliriz" });
+      return h;
+    },
+    async distance(from, to) {
+      const R = 6371, rad = Math.PI / 180, dLat = (to.lat - from.lat) * rad, dLng = (to.lng - from.lng) * rad;
+      const km = Math.round(2 * R * Math.asin(Math.sqrt(Math.sin(dLat / 2) ** 2 + Math.cos(from.lat * rad) * Math.cos(to.lat * rad) * Math.sin(dLng / 2) ** 2)) * 1.3 * 10) / 10;
+      const fee = demoCompany.fee_mode === "km" ? Math.max(demoCompany.km_min_fee || 0, Math.round(km * (demoCompany.km_rate || 0))) : null;
+      return { km, min: Math.round(km / 40 * 60), source: "tahmin", fee, fee_currency: demoCompany.fee_currency, fee_mode: demoCompany.fee_mode };
+    },
     async changePassword() {},
     async monthly() {
       const done = res.filter((r) => r.status === "tamamlandi");
@@ -452,7 +519,7 @@ async function realApi() {
       return must(await sb.rpc("pay_driver", { p_driver: driverId, p_amount: amount, p_currency: currency, p_target: target, p_note: note || null }));
     },
     async saveDriver(d) {
-      const row = { full_name: d.full_name, phone: d.phone, plate: d.plate || null, in_pool: d.in_pool, active: d.active };
+      const row = { full_name: d.full_name, phone: d.phone, plate: d.plate || null, vehicle_model: d.vehicle_model || null, vehicle_color: d.vehicle_color || null, in_pool: d.in_pool, active: d.active };
       if (d.id) must(await sb.from("drivers").update(row).eq("id", d.id));
       else must(await sb.from("drivers").insert(row));
     },
@@ -468,8 +535,24 @@ async function realApi() {
       return must(await sb.from("activity_log").select("*").gte("at", from).lt("at", to).order("at", { ascending: false }).limit(1000));
     },
     async monthly() { return must(await sb.from("monthly_summary").select("*").order("month", { ascending: false }).limit(12)); },
-    async company() { const [c] = must(await sb.from("companies").select("id, name").limit(1)); return c || null; },
+    async company() {
+      const [c] = must(await sb.from("companies").select("id, name, notify_passenger, share_passenger_phone, fee_mode, km_rate, km_min_fee, fee_currency").limit(1));
+      return c || null;
+    },
     async setCompany(id, name) { must(await sb.from("companies").update({ name }).eq("id", id)); },
+    async setCompanySettings(id, patch) { must(await sb.from("companies").update(patch).eq("id", id)); },
+    async passengers() { return must(await sb.from("passengers").select("*").order("full_name").limit(2000)); },
+    async savePassenger(p) {
+      const row = { full_name: p.full_name, phone: p.phone || null, nationality: p.nationality || null, lang: p.lang || null, email: p.email || null, note: p.note || null };
+      if (p.id) return must(await sb.from("passengers").update(row).eq("id", p.id).select())[0];
+      return must(await sb.from("passengers").insert(row).select())[0];
+    },
+    async deletePassenger(id) { must(await sb.from("passengers").delete().eq("id", id)); },
+    async passengerJobs(id) {
+      return must(await sb.from("reservations").select("*, driver:drivers!reservations_driver_id_fkey(id, full_name, phone)").eq("passenger_id", id).order("pickup_at", { ascending: false }).limit(100));
+    },
+    async history(resId) { return must(await sb.from("activity_log").select("*").eq("reservation_id", resId).order("at")); },
+    async distance(from, to) { return fn({ action: "distance", from, to }); },
     async changePassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw new Error(error.message); },
     async voice(blob) { const f = new FormData(); f.append("audio", blob, "ses." + (blob.type.includes("mp4") ? "m4a" : "webm")); return fn(f, true); },
     async parseText(text) { return fn({ action: "parse_text", text }); },
@@ -520,7 +603,7 @@ function go(tab) {
   state.tab = tab;
   document.querySelectorAll("nav.tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
   window.scrollTo(0, 0);
-  ({ list: renderList, new: renderNew, drivers: renderDrivers, activity: renderActivity, summary: renderSummary })[tab]();
+  ({ list: renderList, new: renderNew, passengers: renderPassengers, drivers: renderDrivers, activity: renderActivity, summary: renderSummary })[tab]();
 }
 document.querySelectorAll("nav.tabs button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 $("#logout").onclick = async () => { await api.logout(); boot(); };
@@ -559,6 +642,8 @@ async function renderList() {
             <span>👤 ${esc(r.customer_name)}${r.passenger_count ? ` · ${r.passenger_count} kişi` : ""}</span>
             <span>🚐 ${esc(r.driver?.full_name || (r.status === "bekliyor" ? "Havuzda bekliyor" : "—"))}</span>
             <span>💰 ${fee(r)}${r.customer_price != null ? ` · 💵 ${money(r.customer_price, r.customer_currency)}` : ""}</span>
+            ${r.distance_km != null ? `<span>🛣️ ${kmText(r)}</span>` : ""}
+            ${flightChip(r)}
           </div>
         </div>
       </div>`;
@@ -568,7 +653,9 @@ async function renderList() {
 }
 
 async function openReservation(r) {
-  const drivers = (await api.drivers()).filter((d) => d.active);
+  const [allDrivers, hist, pas] = await Promise.all([api.drivers(), api.history(r.id).catch(() => []),
+    r.passenger_id ? api.passengers().then((l) => l.find((p) => p.id === r.passenger_id)).catch(() => null) : null]);
+  const drivers = allDrivers.filter((d) => d.active);
   const open = !["tamamlandi", "iptal"].includes(r.status);
   const { date, time } = localParts(r.pickup_at);
   sheet(`
@@ -580,11 +667,13 @@ async function openReservation(r) {
       <dt>Bırakış</dt><dd><a href="${maps(r.dropoff_name, r.dropoff_lat, r.dropoff_lng)}" target="_blank" rel="noopener">${esc(r.dropoff_name)} ↗</a></dd>
       ${r.customer_phone ? `<dt>Telefon</dt><dd><a href="tel:+${esc(r.customer_phone)}">${esc(prettyPhone(r.customer_phone))}</a> <small class="muted">(şoföre gitmez)</small></dd>` : ""}
       ${r.passenger_count ? `<dt>Kişi</dt><dd>${r.passenger_count}</dd>` : ""}
-      ${r.flight_no ? `<dt>Uçuş</dt><dd>${esc(r.flight_no)}${r.flight_status ? ` · ${esc(FLIGHT_TR[r.flight_status] || r.flight_status)}` : ""}${r.flight_eta ? ` · tahmini iniş <b>${localParts(r.flight_eta).time}</b>` : ""}</dd>` : ""}
+      ${pas ? `<dt>Yolcu kartı</dt><dd><a href="#" id="toPas">${flag(pas.nationality)} ${esc(pas.full_name)}</a> <small class="muted">· mesaj dili: ${LANGS[langOf(pas)]}</small></dd>` : ""}
+      ${r.flight_no ? `<dt>Uçuş</dt><dd>${flightChip(r)}${r.flight_status ? ` <small class="muted">${esc(FLIGHT_TR[r.flight_status] || r.flight_status)}</small>` : ""}</dd>` : ""}
+      ${r.distance_km != null ? `<dt>Mesafe</dt><dd>${kmText(r)}${r.distance_source === "tahmin" ? ' <small class="muted">(tahmini)</small>' : ""}</dd>` : ""}
       ${r.note ? `<dt>Not</dt><dd>${esc(r.note)}</dd>` : ""}
       <dt>Hak ediş</dt><dd><b>${fee(r)}</b></dd>
       <dt>Müşteri fiyatı</dt><dd>${priceText(r) || '<span class="muted">girilmedi</span>'}</dd>
-      <dt>Şoför</dt><dd>${esc(r.driver?.full_name || "—")}</dd>
+      <dt>Şoför</dt><dd>${esc(r.driver?.full_name || "—")}${r.passenger_notified_at ? ' <small class="muted">· yolcuya şoför bilgisi gitti</small>' : ""}</dd>
       <dt>Kaynak</dt><dd>${{ panel: "Panel", whatsapp_ses: "WhatsApp sesli mesaj", whatsapp_yazi: "WhatsApp yazı" }[r.source] || r.source}</dd>
     </dl>
     ${open ? `
@@ -605,7 +694,12 @@ async function openReservation(r) {
       </div>` : ""}
       <button class="btn danger" id="cnl">Transferi iptal et</button>
     </div>` : ""}
+    ${hist.length ? `<div class="hist"><b style="font-size:14px">İş geçmişi</b>${hist.map((h) => {
+      const [ic, label] = ACTIONS[h.action] || ["•", h.action]; const p = localParts(h.at);
+      return `<div class="it"><div class="t">${p.time}</div><div>${ic} <b>${esc(h.actor_name)}</b> ${esc(label)}${h.detail ? `<div class="d">${esc(h.detail)}</div>` : ""}</div></div>`;
+    }).join("")}</div>` : ""}
   `, (el, close) => {
+    const tp = $("#toPas", el); if (tp) tp.onclick = (e) => { e.preventDefault(); close(); openPassenger(pas); };
     if (!open) return;
     $("#asgBtn", el).onclick = async () => {
       const v = $("#asg", el).value; if (!v) return toast("Şoför seçin");
@@ -635,9 +729,12 @@ async function openReservation(r) {
 // ───── Yeni rezervasyon ─────
 let rec = null;
 async function renderNew() {
-  const drivers = (await api.drivers()).filter((d) => d.active);
+  const [allDrivers, co, passengers] = await Promise.all([api.drivers(), api.company().catch(() => null), api.passengers().catch(() => [])]);
+  const drivers = allDrivers.filter((d) => d.active);
   const pool = drivers.filter((d) => d.in_pool).length;
   const t = todayLocal();
+  state.co = co; state.passengers = passengers;
+  const feeMode = co?.fee_mode || "manual";
   app.innerHTML = `
     <div class="card mic-box">
       <button class="mic" id="mic" aria-label="Sesli rezervasyon">🎤</button>
@@ -653,14 +750,20 @@ async function renderNew() {
       </div>
       ${placeField("pickup", "Alış yeri")}
       ${placeField("dropoff", "Bırakış yeri")}
-      <label class="fl req"><span>Müşteri adı soyadı</span><input name="customer_name" required></label>
+      <div class="km-box" id="kmBox" hidden></div>
+      <div class="pas-pick" id="pasPick">
+        <label class="fl"><span>Yolcu kartı <small>(kayıtlı yolcudan seçin veya yeni yazın)</small></span><input id="pasQ" placeholder="Yolcu adı veya telefon" autocomplete="off"></label>
+        <div class="card sugg" id="pasSugg" hidden></div>
+        <div class="pas-chosen" id="pasChosen" hidden></div>
+      </div>
+      <label class="fl req"><span>Yolcu adı soyadı</span><input name="customer_name" required></label>
       <div class="row2">
-        <label class="fl"><span>Telefon <small>(şoföre gitmez)</small></span><input name="customer_phone" type="tel" inputmode="tel" placeholder="0532 …"></label>
+        <label class="fl"><span>Telefon <small>${co?.share_passenger_phone ? "(şoför görür)" : "(şoföre gitmez)"}${co?.notify_passenger ? " · yolcuya şoför bilgisi gider" : ""}</small></span><input name="customer_phone" type="tel" inputmode="tel" placeholder="+44 7700 … / 0532 …"></label>
         <label class="fl"><span>Kişi sayısı</span><input name="passenger_count" type="number" min="1" inputmode="numeric"></label>
       </div>
       <div class="row2">
         <label class="fl"><span>Uçuş kodu</span><input name="flight_no" placeholder="TK2554"></label>
-        <label class="fl req"><span>Şoför hak edişi</span><span style="display:flex;gap:6px"><input name="driver_fee" type="number" min="0" step="1" inputmode="decimal" required style="flex:1">
+        <label class="fl ${feeMode === "none" ? "" : "req"}" ${feeMode === "none" ? 'style="display:none"' : ""}><span>Şoför hak edişi${feeMode === "km" ? ` <small>(km × ${esc(String(co.km_rate || 0))} ${CUR[co.fee_currency] || "TL"})</small>` : ""}</span><span style="display:flex;gap:6px"><input name="driver_fee" type="number" min="0" step="1" inputmode="decimal" ${feeMode === "none" ? 'value="0"' : "required"} style="flex:1">
           <select name="driver_fee_currency" style="width:84px"><option value="TRY">TL</option><option value="GBP">£</option><option value="EUR">€</option><option value="USD">$</option></select></span></label>
       </div>
       <div class="row2">
@@ -679,6 +782,9 @@ async function renderNew() {
     </form>`;
   const form = $("#nf");
   setupPlace(form, "pickup"); setupPlace(form, "dropoff");
+  if (feeMode === "km" && co?.fee_currency) form.elements.driver_fee_currency.value = co.fee_currency;
+  setupPassengerPick(form);
+  if (state.prefillPassenger) { choosePassenger(form, state.prefillPassenger); state.prefillPassenger = null; }
   $("#mic").onclick = toggleRecording;
   $("#txtBtn").onclick = async () => {
     const v = $("#txt").value.trim(); if (!v) return;
@@ -726,6 +832,50 @@ function setPlace(box, p) {
   box._val = p; input.value = p.name;
   box.querySelector(".sugg").hidden = true;
   sel.hidden = false; sel.textContent = p.lat != null ? "✓ Konum haritada bulundu" : "Konum yok – şoföre isimle arama linki gider";
+  updateDistance(box.closest("form"));
+}
+
+/** Alış ve bırakış konumu belliyse karayolu km'si; km başı hakediş modunda ücret otomatik dolar */
+async function updateDistance(form) {
+  if (!form || form.id !== "nf") return;
+  const a = form.querySelector('[data-place="pickup"]')._val, b = form.querySelector('[data-place="dropoff"]')._val, box = $("#kmBox");
+  form._dist = null;
+  if (a?.lat == null || b?.lat == null) { box.hidden = true; return; }
+  box.hidden = false; box.textContent = "🛣️ Mesafe hesaplanıyor…";
+  try {
+    const d = await api.distance({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng });
+    form._dist = d;
+    box.innerHTML = `🛣️ Karayolu: <b>${d.km.toLocaleString("tr-TR")} km</b> · ~${d.min} dk${d.source === "tahmin" ? " (tahmini)" : ""}${d.fee != null ? ` · önerilen hak ediş <b>${money(d.fee, d.fee_currency)}</b>` : ""}`;
+    if (d.fee != null) { const el = form.elements.driver_fee; el.value = d.fee; el.classList.remove("filled"); void el.offsetWidth; el.classList.add("filled"); }
+  } catch (e) { box.textContent = "Mesafe hesaplanamadı: " + e.message; }
+}
+
+function setupPassengerPick(form) {
+  const q = $("#pasQ"), sugg = $("#pasSugg");
+  q.oninput = () => {
+    const n = q.value.trim().toLocaleLowerCase("tr"), digits = n.replace(/\D/g, "");
+    if (n.length < 2) { sugg.hidden = true; return; }
+    const hits = (state.passengers || []).filter((p) => p.full_name.toLocaleLowerCase("tr").includes(n) || (digits.length >= 4 && (p.phone || "").includes(digits))).slice(0, 6);
+    if (!hits.length) { sugg.innerHTML = `<button type="button" data-new="1">＋ "${esc(q.value.trim())}" için yeni yolcu kartı açılacak</button>`; }
+    else sugg.innerHTML = hits.map((p) => `<button type="button" data-id="${p.id}">${flag(p.nationality)} ${esc(p.full_name)} <small>${esc(prettyPhone(p.phone || ""))}</small></button>`).join("");
+    sugg.hidden = false;
+    sugg.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+      sugg.hidden = true;
+      if (b.dataset.new) { form.elements.customer_name.value = q.value.trim(); form._newPassenger = true; q.value = ""; form.elements.customer_phone.focus(); return; }
+      choosePassenger(form, state.passengers.find((p) => p.id === b.dataset.id));
+    }));
+  };
+  q.onblur = () => setTimeout(() => (sugg.hidden = true), 200);
+}
+function choosePassenger(form, p) {
+  if (!p) return;
+  form._passenger = p; form._newPassenger = false;
+  form.elements.customer_name.value = p.full_name;
+  if (p.phone) form.elements.customer_phone.value = prettyPhone(p.phone);
+  const box = $("#pasChosen");
+  box.hidden = false; $("#pasQ").closest("label").style.display = "none";
+  box.innerHTML = `<span>${flag(p.nationality)} <b>${esc(p.full_name)}</b> · mesaj dili ${LANGS[langOf(p)]}${p.note ? `<br><small class="muted">${esc(p.note)}</small>` : ""}</span><button type="button" class="btn" style="padding:4px 10px">Değiştir</button>`;
+  box.querySelector("button").onclick = () => { form._passenger = null; box.hidden = true; $("#pasQ").closest("label").style.display = ""; $("#pasQ").value = ""; $("#pasQ").focus(); };
 }
 
 async function toggleRecording() {
@@ -798,12 +948,125 @@ async function save(form) {
     customer_price: v.customer_price !== "" && v.customer_price != null ? Number(v.customer_price) : null,
     customer_currency: v.customer_currency || "TRY",
   };
+  if (form._dist) Object.assign(row, { distance_km: form._dist.km, duration_min: form._dist.min, distance_source: form._dist.source });
   const btn = $("#save"); btn.disabled = true; btn.textContent = "Gönderiliyor…";
   try {
+    // Yolcu kartı: seçildiyse bağla; yeni yazıldıysa kart açılır (uyruk telefondan tahmin edilir, sonra kartta düzeltilebilir)
+    let pas = form._passenger || null;
+    if (!pas && row.customer_name) {
+      const same = (state.passengers || []).find((p) => (phone && p.phone === phone) || (!phone && p.full_name.toLocaleLowerCase("tr") === row.customer_name.toLocaleLowerCase("tr")));
+      pas = same || await api.savePassenger({ full_name: row.customer_name, phone, nationality: countryOfPhone(phone) });
+    }
+    if (pas) row.passenger_id = pas.id;
     const out = await api.create(row, true);
     toast(out.status === "atandi" ? `#${out.no} şoföre gönderildi ✅` : `#${out.no} havuza gönderildi 📣`);
     state.range = "week"; go("list");
   } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = "Kaydet ve WhatsApp'tan gönder"; }
+}
+
+// ───── Yolcu kartları ─────
+async function renderPassengers() {
+  app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
+  let list;
+  try { list = await api.passengers(); } catch (e) { app.innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return; }
+  state.passengers = list;
+  app.innerHTML = `
+    <div class="card" style="padding:10px 12px;margin-bottom:10px;display:flex;gap:8px">
+      <input id="pSearch" placeholder="Ad, telefon veya ülke ara" style="flex:1" value="${esc(state.pq || "")}">
+      <button class="btn primary" id="addP">＋ Yolcu</button>
+    </div>
+    <div id="pList"></div>`;
+  const draw = () => {
+    const n = (state.pq || "").trim().toLocaleLowerCase("tr"), digits = n.replace(/\D/g, "");
+    const rows = !n ? list : list.filter((p) => p.full_name.toLocaleLowerCase("tr").includes(n) || (digits.length >= 3 && (p.phone || "").includes(digits))
+      || (COUNTRIES[p.nationality] || "").toLocaleLowerCase("tr").includes(n));
+    $("#pList").innerHTML = rows.length ? rows.map((p) => `
+      <div class="card drv" data-id="${p.id}" tabindex="0">
+        <div class="avatar" style="font-size:22px">${flag(p.nationality)}</div>
+        <div><div class="name">${esc(p.full_name)}</div>
+          <div class="sub">${esc(prettyPhone(p.phone || "")) || "telefon yok"} · ${esc(COUNTRIES[p.nationality] || "uyruk girilmedi")} · ${LANGS[langOf(p)]}</div>
+          ${p.note ? `<div class="sub">${esc(p.note)}</div>` : ""}</div>
+        <div></div>
+      </div>`).join("") : `<p class="empty">${list.length ? "Aramaya uyan yolcu yok." : "Henüz yolcu kartı yok. Yeni transfer açarken yazılan yolcular buraya kendiliğinden eklenir."}</p>`;
+    $("#pList").querySelectorAll(".drv").forEach((el) => (el.onclick = () => openPassenger(list.find((p) => p.id === el.dataset.id))));
+  };
+  draw();
+  $("#pSearch").oninput = (e) => { state.pq = e.target.value; draw(); };
+  $("#addP").onclick = () => editPassenger(null);
+}
+
+async function openPassenger(p) {
+  const jobs = await api.passengerJobs(p.id).catch(() => []);
+  sheet(`
+    <h2>${flag(p.nationality)} ${esc(p.full_name)}</h2>
+    <dl class="kv">
+      <dt>Telefon</dt><dd>${p.phone ? `<a href="tel:+${esc(p.phone)}">${esc(prettyPhone(p.phone))}</a>` : '<span class="muted">yok</span>'}</dd>
+      <dt>Uyruk</dt><dd>${esc(COUNTRIES[p.nationality] || p.nationality || "—")}</dd>
+      <dt>Mesaj dili</dt><dd>${LANGS[langOf(p)]}${p.lang ? "" : ' <small class="muted">(uyruktan)</small>'}</dd>
+      ${p.email ? `<dt>E-posta</dt><dd>${esc(p.email)}</dd>` : ""}
+      ${p.note ? `<dt>Not</dt><dd>${esc(p.note)}</dd>` : ""}
+    </dl>
+    <div class="actions">
+      <button class="btn primary" id="pNew">＋ Bu yolcuya transfer aç</button>
+      <button class="btn" id="pEdit">Bilgileri düzenle</button>
+    </div>
+    <h3 style="margin:18px 0 6px;font-size:15px">Transferleri (${jobs.length})</h3>
+    ${jobs.length ? jobs.map((r) => { const { date, time } = localParts(r.pickup_at); return `
+      <div class="card res" data-id="${r.id}" tabindex="0" style="margin-bottom:8px">
+        <div><div class="time">${time}</div><div class="no">${date.slice(8)}.${date.slice(5, 7)}</div></div>
+        <div><div class="route">${esc(r.pickup_name)}<span class="arrow">→</span>${esc(r.dropoff_name)}</div>
+          <div class="meta"><span class="chip st-${r.status}">${STATUS[r.status]}</span><span>🚐 ${esc(r.driver?.full_name || "—")}</span>${flightChip(r)}</div></div>
+      </div>`; }).join("") : `<p class="muted">Henüz transfer yok.</p>`}
+  `, (el, close) => {
+    $("#pNew", el).onclick = () => { close(); state.prefillPassenger = p; go("new"); };
+    $("#pEdit", el).onclick = () => { close(); editPassenger(p); };
+    el.querySelectorAll(".res").forEach((x) => (x.onclick = () => { close(); openReservation(jobs.find((r) => r.id === x.dataset.id)); }));
+  });
+}
+
+function editPassenger(p) {
+  const opts = Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr"))
+    .map(([c, n]) => `<option value="${c}" ${p?.nationality === c ? "selected" : ""}>${flag(c)} ${esc(n)}</option>`).join("");
+  sheet(`
+    <h2>${p ? "Yolcu kartını düzenle" : "Yeni yolcu kartı"}</h2>
+    <form class="f" id="pF" style="padding:12px 0">
+      <label class="fl req"><span>Ad soyad</span><input name="full_name" value="${esc(p?.full_name || "")}" required></label>
+      <label class="fl"><span>Telefon (WhatsApp)</span><input name="phone" type="tel" value="${esc(p?.phone ? prettyPhone(p.phone) : "")}" placeholder="+49 151 … / 0532 …"></label>
+      <div class="row2">
+        <label class="fl"><span>Uyruk</span><select name="nationality"><option value="">— seçin —</option>${opts}</select></label>
+        <label class="fl"><span>Mesaj dili</span><select name="lang"><option value="">Uyruğa göre</option>
+          ${Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${p?.lang === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      </div>
+      <small class="muted" id="langHint"></small>
+      <label class="fl"><span>E-posta</span><input name="email" type="email" value="${esc(p?.email || "")}"></label>
+      <label class="fl"><span>Not <small>(tedavi, refakatçi, tekerlekli sandalye…)</small></span><input name="note" value="${esc(p?.note || "")}"></label>
+      <button class="btn primary block">Kaydet</button>
+      ${p ? `<button type="button" class="btn danger block" id="pDel">Kartı sil</button>` : ""}
+    </form>`, (el, close) => {
+    const f = $("#pF", el);
+    const hint = () => {
+      const ph = f.phone.value ? normPhone(f.phone.value) : null;
+      const nat = f.nationality.value || countryOfPhone(ph);
+      if (!f.nationality.value && nat && COUNTRIES[nat]) f.nationality.value = nat;
+      $("#langHint", el).textContent = `Şoför bilgisi yolcuya ${LANGS[langOf({ lang: f.lang.value, nationality: f.nationality.value, phone: ph })]} gönderilir.`;
+    };
+    f.phone.oninput = hint; f.nationality.onchange = hint; f.lang.onchange = hint; hint();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const phone = f.phone.value.trim() ? normPhone(f.phone.value) : null;
+      if (f.phone.value.trim() && !phone) return toast("Telefon anlaşılamadı");
+      try {
+        await api.savePassenger({ id: p?.id, full_name: f.full_name.value.trim(), phone, nationality: f.nationality.value || null,
+          lang: f.lang.value || null, email: f.email.value.trim() || null, note: f.note.value.trim() || null });
+        toast("Yolcu kartı kaydedildi"); close(); renderPassengers();
+      } catch (err) { toast(err.message.includes("duplicate") ? "Bu telefonla kayıtlı bir yolcu var" : err.message); }
+    };
+    const del = $("#pDel", el);
+    if (del) del.onclick = async () => {
+      if (!(await ask(`${p.full_name} kartı silinsin mi? Geçmiş transferler silinmez, sadece karttan ayrılır.`, "Sil", true))) return;
+      try { await api.deletePassenger(p.id); toast("Silindi"); close(); renderPassengers(); } catch (err) { toast(err.message); }
+    };
+  });
 }
 
 // ───── Şoförler ─────
@@ -820,7 +1083,7 @@ async function renderDrivers() {
       <div class="card drv ${d.active ? "" : "off"}" data-id="${d.id}" tabindex="0">
         <div class="avatar">${esc(initials(d.full_name))}</div>
         <div><div class="name">${esc(d.full_name)}</div>
-          <div class="sub">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""} · ${d.active ? (d.in_pool ? "Havuzda" : "Havuz dışı") : "Pasif"}</div></div>
+          <div class="sub">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""}${d.vehicle_model ? " · " + esc(d.vehicle_model) : ""} · ${d.active ? (d.in_pool ? "Havuzda" : "Havuz dışı") : "Pasif"}</div></div>
         <div class="bal"><b>${balText(d.balances)}</b><small>alacağı</small></div>
       </div>`).join("")}
     <div class="sp"></div>
@@ -836,7 +1099,7 @@ async function openDriver(d) {
   const pausedTxt = paused ? (() => { const p = localParts(d.pool_paused_until); return `${p.date.slice(8)}.${p.date.slice(5, 7)} ${p.time}`; })() : "";
   sheet(`
     <h2>${esc(d.full_name)} ${d.active ? "" : `<span class="pill-off">Pasif</span>`}</h2>
-    <div class="muted">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""}</div>
+    <div class="muted">${esc(prettyPhone(d.phone))}${[d.vehicle_model, d.vehicle_color, d.plate].filter(Boolean).length ? " · 🚐 " + esc([d.vehicle_model, d.vehicle_color, d.plate].filter(Boolean).join(" · ")) : ""}</div>
     ${d.active ? "" : `<p class="note-off">Pasif şoföre yeni iş, havuz mesajı ve hatırlatma gitmez. Geçmişi ve cari hesabı durur.</p>`}
     ${paused ? `<p class="note-off">⏸ Havuz işleri <b>${pausedTxt}</b> tarihine kadar askıda (alış sorunları). Doğrudan atanan işler gelir. <button class="btn" id="unP" style="margin-left:6px;padding:4px 10px">Askıyı kaldır</button></p>` : ""}
     <div class="muted" style="margin-top:10px;font-size:13px">Son 30 gün alış kaydı: ${inc.length ? [
@@ -908,7 +1171,11 @@ function editDriver(d) {
     <form class="f" id="dF" style="padding:12px 0">
       <label class="fl req"><span>Ad soyad</span><input name="full_name" value="${esc(d?.full_name || "")}" required></label>
       <label class="fl req"><span>WhatsApp numarası</span><input name="phone" type="tel" value="${esc(d ? prettyPhone(d.phone) : "")}" placeholder="0533 …" required></label>
-      <label class="fl"><span>Plaka</span><input name="plate" value="${esc(d?.plate || "")}"></label>
+      <div class="row2">
+        <label class="fl"><span>Plaka</span><input name="plate" value="${esc(d?.plate || "")}" placeholder="34 ABC 123"></label>
+        <label class="fl"><span>Araç rengi</span><input name="vehicle_color" value="${esc(d?.vehicle_color || "")}" placeholder="Siyah"></label>
+      </div>
+      <label class="fl"><span>Araç marka / model <small>(yolcuya gider)</small></span><input name="vehicle_model" value="${esc(d?.vehicle_model || "")}" placeholder="Mercedes Vito"></label>
       <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="in_pool" style="width:auto" ${!d || d.in_pool ? "checked" : ""}> Havuz mesajlarını alsın</label>
       <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" name="active" style="width:auto" ${!d || d.active ? "checked" : ""}> Aktif</label>
       <button class="btn primary block">Kaydet</button>
@@ -918,7 +1185,8 @@ function editDriver(d) {
       const fd = new FormData(e.target); const phone = normPhone(fd.get("phone"));
       if (!phone) return toast("Numara anlaşılamadı");
       try {
-        await api.saveDriver({ id: d?.id, full_name: fd.get("full_name").trim(), phone, plate: fd.get("plate").trim(), in_pool: !!fd.get("in_pool"), active: !!fd.get("active") });
+        await api.saveDriver({ id: d?.id, full_name: fd.get("full_name").trim(), phone, plate: fd.get("plate").trim(), vehicle_model: fd.get("vehicle_model").trim(),
+          vehicle_color: fd.get("vehicle_color").trim(), in_pool: !!fd.get("in_pool"), active: !!fd.get("active") });
         toast("Kaydedildi"); close(); renderDrivers();
       } catch (err) { toast(err.message.includes("duplicate") ? "Bu numara zaten kayıtlı" : err.message); }
     };
@@ -930,6 +1198,7 @@ const ACTIONS = {
   sesli_mesaj: ["🎤", "sesli mesaj"], yazili_mesaj: ["💬", "yazılı mesaj"], kayit: ["📝", "kayıt"], onay: ["✅", "onay"],
   atama: ["👤", "şoför atama"], havuz: ["🔁", "havuza gönderme"], iptal: ["❌", "iptal"],
   is_aldi: ["🚐", "iş aldı"], musteri_aldi: ["🟢", "müşteri aldı"], tamamladi: ["🏁", "tamamladı"], komut: ["📋", "komut"],
+  sofor_sesli_mesaj: ["🎙️", "şoför sesli mesajı"], sofor_mesaj: ["💬", "şoför mesajı"], yolcuya_bilgi: ["📲", "yolcuya şoför bilgisi"],
 };
 async function renderActivity() {
   const t = todayLocal();
@@ -1000,7 +1269,25 @@ async function renderSummary() {
         <button class="btn primary">Kaydet</button>
       </form>
     </div>` : "";
-  app.innerHTML = coCard + `
+  const setCard = co ? `
+    <div class="card" style="padding:12px 14px;margin-bottom:12px">
+      <div class="k" style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Transfer ayarları</div>
+      <label class="set-row"><span>📲 Şoför atanınca yolcuya şoför adı, telefonu ve araç bilgisi gitsin<br><small class="muted">Yolcu kartındaki dile göre (uyruk)</small></span>
+        <input type="checkbox" id="sNotify" style="width:auto" ${co.notify_passenger ? "checked" : ""}></label>
+      <label class="set-row"><span>📞 Yolcunun telefonu şoföre gösterilsin</span>
+        <input type="checkbox" id="sShare" style="width:auto" ${co.share_passenger_phone ? "checked" : ""}></label>
+      <div class="set-row" style="flex-wrap:wrap"><span>💰 Şoför hak edişi</span>
+        <select id="sFee" style="width:auto"><option value="manual" ${co.fee_mode === "manual" ? "selected" : ""}>Her işe elle girilir</option>
+          <option value="km" ${co.fee_mode === "km" ? "selected" : ""}>Km başı (karayolu km'si)</option>
+          <option value="none" ${co.fee_mode === "none" ? "selected" : ""}>Hak ediş yok (maaşlı şoför)</option></select></div>
+      <div id="sKm" class="row2" style="align-items:end;${co.fee_mode === "km" ? "" : "display:none"}">
+        <label class="fl"><span>Km ücreti</span><input id="sRate" type="number" min="0" step="0.5" inputmode="decimal" value="${co.km_rate ?? ""}"></label>
+        <label class="fl"><span>Asgari ücret</span><input id="sMin" type="number" min="0" step="10" inputmode="decimal" value="${co.km_min_fee ?? ""}"></label>
+        <label class="fl"><span>Para birimi</span><select id="sCur">${Object.entries(CUR).map(([k, v]) => `<option value="${k}" ${co.fee_currency === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+        <button class="btn primary" id="sSave">Kaydet</button>
+      </div>
+    </div>` : "";
+  app.innerHTML = coCard + setCard + `
     <div class="day-h">Bugün</div>
     <div class="stats">
       <div class="card stat"><div class="k">Bugünkü transfer</div><div class="v">${today.filter((r) => r.status !== "iptal").length}</div></div>
@@ -1020,6 +1307,15 @@ async function renderSummary() {
       ${months.map((m) => { const [y, mo] = String(m.month).split("-"); return `<tr><td>${AY[+mo - 1]} ${y}</td><td class="n">${m.completed_transfers}</td><td class="n">${TL(m.total_driver_fees)}</td><td class="n">${TL(m.total_revenue)}</td><td class="n">${TL(m.total_profit)}</td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Henüz tamamlanan transfer yok.</td></tr>`}
     </tbody></table></div>`;
   if (co) {
+    const saveSet = async (patch, msg) => { try { await api.setCompanySettings(co.id, patch); Object.assign(co, patch); toast(msg || "Kaydedildi"); } catch (err) { toast(err.message); } };
+    $("#sNotify").onchange = (e) => saveSet({ notify_passenger: e.target.checked }, e.target.checked ? "Yolcuya şoför bilgisi gidecek" : "Yolcuya mesaj gitmeyecek");
+    $("#sShare").onchange = (e) => saveSet({ share_passenger_phone: e.target.checked });
+    $("#sFee").onchange = (e) => { $("#sKm").style.display = e.target.value === "km" ? "" : "none"; if (e.target.value !== "km") saveSet({ fee_mode: e.target.value }); };
+    $("#sSave").onclick = () => {
+      const rate = Number($("#sRate").value), min = $("#sMin").value === "" ? null : Number($("#sMin").value);
+      if (!(rate > 0)) return toast("Km ücreti girin");
+      saveSet({ fee_mode: "km", km_rate: rate, km_min_fee: min, fee_currency: $("#sCur").value }, "Km başı hak ediş kaydedildi");
+    };
     const form = $("#coForm");
     $("#coEdit").onclick = () => { form.hidden = !form.hidden; form.style.display = form.hidden ? "none" : "flex"; if (!form.hidden) form.name.focus(); };
     form.style.display = "none";
