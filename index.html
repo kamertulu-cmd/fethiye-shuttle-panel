@@ -340,6 +340,53 @@ const countryOfPhone = (p) => (DIAL.find(([c]) => String(p || "").startsWith(c))
 const langOf = (p) => (p.lang && LANGS[p.lang]) ? p.lang : (LANG_OF[(p.nationality || "").toUpperCase()] || "en");
 const countryOpts = (sel) => Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr"))
   .map(([c, n]) => `<option value="${c}" ${sel === c ? "selected" : ""}>${esc(n)} ${flag(c)}</option>`).join(""); // isim önce: harfe basınca o harfle başlayan ülkeye gider
+/** Uyruk seçimi: listenin klavye araması Türkçe harflerde (İ, Ç, Ş, Ü) güvenilmez; select yerine yazarak arama kutusu.
+ *  Asıl değer gizli select'te kalır (name="nationality"), mevcut kod aynen çalışır. */
+const natNorm = (t) => String(t || "").toLocaleLowerCase("tr").replace(/ı/g, "i").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+const NAT_ALIAS = { ingiltere: "GB", "uk": "GB", amerika: "US", usa: "US", emirlikler: "AE", dubai: "AE", holland: "NL", germany: "DE", deutschland: "DE", england: "GB", russia: "RU", poland: "PL", denmark: "DK", sweden: "SE", norway: "NO", israil: "IL", "kuzey kibris": "CY" };
+const natFind = (q) => {
+  const n = natNorm(q);
+  if (!n) return null;
+  const raw = String(q).toLocaleLowerCase("tr").trim();
+  const all = Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr"));
+  const alias = Object.entries(NAT_ALIAS).find(([a]) => a.startsWith(n));
+  const hit = all.find(([c, name]) => natNorm(name) === n || c.toLowerCase() === n)
+    || all.find(([, name]) => name.toLocaleLowerCase("tr").startsWith(raw))   // Ç → Çin, Ş → Şili
+    || all.find(([, name]) => natNorm(name).startsWith(n))                     // turk → Türkiye
+    || (alias && [alias[1]])
+    || all.find(([, name]) => natNorm(name).includes(n));
+  return hit ? hit[0] : null;
+};
+function enhanceNat(sel) {
+  if (sel.dataset.nat) return;
+  sel.dataset.nat = "1";
+  const dl = document.createElement("datalist");
+  dl.id = "natList" + Math.random().toString(36).slice(2, 8);
+  dl.innerHTML = Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr"))
+    .map(([c, n]) => `<option value="${esc(n)}">${flag(c)}</option>`).join("");
+  const inp = document.createElement("input");
+  inp.type = "text"; inp.autocomplete = "off"; inp.setAttribute("list", dl.id);
+  inp.placeholder = "Ülke yazın (ör. Danimarka)";
+  inp.className = "nat-search";
+  inp.value = COUNTRIES[sel.value] || "";
+  if (sel.required) { inp.required = true; sel.required = false; }
+  const set = (code, full) => {
+    if (sel.value !== (code || "")) { sel.value = code || ""; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+    if (full) inp.value = code ? COUNTRIES[code] : "";
+  };
+  // yazarken: tam eşleşme varsa hemen seç; kutudan çıkınca en yakın ülkeyi tamamla
+  inp.addEventListener("input", () => {
+    const exact = Object.entries(COUNTRIES).find(([, n]) => natNorm(n) === natNorm(inp.value));
+    set(exact ? exact[0] : (inp.value.trim() ? natFind(inp.value) : null), false);
+  });
+  inp.addEventListener("change", () => set(natFind(inp.value), true));
+  inp.addEventListener("blur", () => set(natFind(inp.value), true));
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); set(natFind(inp.value), true); } });
+  sel.style.display = "none";
+  sel.after(inp, dl);
+}
+new MutationObserver(() => document.querySelectorAll('select[name="nationality"]:not([data-nat])').forEach(enhanceNat))
+  .observe(document.documentElement, { childList: true, subtree: true });
 /** Telefonun nasıl kaydedileceğini gösterir (yanlış yazılmış numara kaydetmeden görülsün) */
 const phoneEcho = (raw) => {
   if (!String(raw || "").trim()) return "";
@@ -1219,7 +1266,7 @@ function choosePassenger(form, p) {
   form.elements.customer_name.value = p.full_name;
   if (p.phone) form.elements.customer_phone.value = prettyPhone(p.phone);
   $("#phEcho").textContent = "";
-  $("#natWrap").style.display = "none"; form.elements.nationality.value = p.nationality || "";
+  $("#natWrap").style.display = "none"; form.elements.nationality.value = p.nationality || ""; { const i = form.elements.nationality.nextElementSibling; if (i?.classList.contains("nat-search")) i.value = COUNTRIES[p.nationality] || ""; }
   const box = $("#pasChosen");
   box.hidden = false; $("#pasQ").closest("label").style.display = "none";
   box.innerHTML = `<span>${flag(p.nationality)} <b>${esc(p.full_name)}</b> · mesaj dili ${LANGS[langOf(p)]}${p.note ? `<br><small class="muted">${esc(p.note)}</small>` : ""}</span><button type="button" class="btn" style="padding:4px 10px">Değiştir</button>`;
