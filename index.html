@@ -404,7 +404,8 @@ function sheet(html, onMount) {
 const CFG = window.SHUTTLE_CONFIG || {};
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseAnonKey;
 
-const demoCompany = { id: "demo", name: "İnan Turizm", notify_passenger: true, share_passenger_phone: false, fee_mode: "manual", km_rate: 25, km_min_fee: 600, fee_currency: "TRY" };
+const demoCompany = { id: "demo", name: "İnan Turizm", notify_passenger: true, share_passenger_phone: false, fee_mode: "manual", km_rate: 25, km_min_fee: 600, fee_currency: "TRY",
+  passenger_show_name: true, passenger_show_phone: true, passenger_show_plate: true };
 const demoPassengers = [
   { id: "ps1", full_name: "Anna Schmidt", phone: "4915112345678", nationality: "DE", lang: null, note: "Diş tedavisi, 5 gün" },
   { id: "ps2", full_name: "Thomas Müller", phone: "4917612345678", nationality: "DE", lang: null, note: null },
@@ -629,7 +630,7 @@ async function realApi() {
     },
     async monthly() { return must(await sb.from("monthly_summary").select("*").order("month", { ascending: false }).limit(12)); },
     async company() {
-      const [c] = must(await sb.from("companies").select("id, name, notify_passenger, share_passenger_phone, fee_mode, km_rate, km_min_fee, fee_currency").limit(1));
+      const [c] = must(await sb.from("companies").select("id, name, notify_passenger, share_passenger_phone, fee_mode, km_rate, km_min_fee, fee_currency, passenger_show_name, passenger_show_phone, passenger_show_plate").limit(1));
       return c || null;
     },
     async setCompany(id, name) { must(await sb.from("companies").update({ name }).eq("id", id)); },
@@ -1622,8 +1623,14 @@ async function renderSummary() {
   const setCard = co ? `
     <div class="card" style="padding:12px 14px;margin-bottom:12px">
       <div class="k" style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Transfer ayarları</div>
-      <label class="set-row"><span>📲 Şoför atanınca yolcuya şoför adı, telefonu ve araç bilgisi gitsin<br><small class="muted">Yolcu kartındaki dile göre (uyruk)</small></span>
+      <label class="set-row"><span>📲 Şoför atanınca yolcuya şoför ve araç bilgisi gitsin<br><small class="muted">Yolcu kartındaki dile göre (uyruk)</small></span>
         <input type="checkbox" id="sNotify" style="width:auto" ${co.notify_passenger ? "checked" : ""}></label>
+      <div id="sShow" style="padding-left:18px;${co.notify_passenger ? "" : "display:none"}">
+        <div class="muted" style="font-size:13px;padding:4px 0">Yolcu mesajında görünsün <small>(kapalı olan satırda "—" yazar; araç marka/model/renk her zaman gider)</small></div>
+        <label class="set-row"><span>👤 Şoförün adı</span><input type="checkbox" data-show="passenger_show_name" style="width:auto" ${co.passenger_show_name !== false ? "checked" : ""}></label>
+        <label class="set-row"><span>📞 Şoförün telefonu</span><input type="checkbox" data-show="passenger_show_phone" style="width:auto" ${co.passenger_show_phone !== false ? "checked" : ""}></label>
+        <label class="set-row"><span>🔢 Araç plakası</span><input type="checkbox" data-show="passenger_show_plate" style="width:auto" ${co.passenger_show_plate !== false ? "checked" : ""}></label>
+      </div>
       <label class="set-row"><span>📞 Yolcunun telefonu şoföre gösterilsin</span>
         <input type="checkbox" id="sShare" style="width:auto" ${co.share_passenger_phone ? "checked" : ""}></label>
       <div class="set-row" style="flex-wrap:wrap"><span>💰 Şoför hak edişi</span>
@@ -1658,7 +1665,10 @@ async function renderSummary() {
     </tbody></table></div>`;
   if (co) {
     const saveSet = async (patch, msg) => { try { await api.setCompanySettings(co.id, patch); Object.assign(co, patch); toast(msg || "Kaydedildi"); } catch (err) { toast(err.message); } };
-    $("#sNotify").onchange = (e) => saveSet({ notify_passenger: e.target.checked }, e.target.checked ? "Yolcuya şoför bilgisi gidecek" : "Yolcuya mesaj gitmeyecek");
+    $("#sNotify").onchange = (e) => { $("#sShow").style.display = e.target.checked ? "" : "none"; saveSet({ notify_passenger: e.target.checked }, e.target.checked ? "Yolcuya şoför bilgisi gidecek" : "Yolcuya mesaj gitmeyecek"); };
+    const SHOW_TR = { passenger_show_name: "Şoför adı", passenger_show_phone: "Şoför telefonu", passenger_show_plate: "Plaka" };
+    app.querySelectorAll("[data-show]").forEach((cb) => (cb.onchange = () =>
+      saveSet({ [cb.dataset.show]: cb.checked }, `${SHOW_TR[cb.dataset.show]} yolcu mesajında ${cb.checked ? "görünecek" : "gizlenecek (—)"}`)));
     $("#sShare").onchange = (e) => saveSet({ share_passenger_phone: e.target.checked });
     $("#sFee").onchange = (e) => { $("#sKm").style.display = e.target.value === "km" ? "" : "none"; if (e.target.value !== "km") saveSet({ fee_mode: e.target.value }); };
     $("#sSave").onclick = () => {
