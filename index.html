@@ -858,6 +858,72 @@ async function renderOps() {
   refreshTimer = setInterval(() => { if (!document.querySelector(".sheet-bg") && document.visibilityState === "visible") renderOps(); }, 30000);
 }
 
+// ───── Panodan hızlı iş: şoför seçmeden kaydeder (WhatsApp'a gitmez), "Şoför bekliyor" kolonuna düşer ─────
+async function quickJob() {
+  const [co, pas] = await Promise.all([api.company().catch(() => null), api.passengers().catch(() => [])]);
+  state.passengers = pas;
+  const t = state.boardRange === "tomorrow" ? addDays(todayLocal(), 1) : todayLocal();
+  sheet(`
+    <h2>Hızlı iş</h2>
+    <p class="muted" style="margin:-4px 0 10px">Şoför seçmeden kaydedilir, kimseye mesaj gitmez. Sonra panoda şoförü üstüne sürükleyin.</p>
+    <form id="qf" class="f" style="padding:0" autocomplete="off">
+      <div class="row2">
+        <label class="fl req"><span>Tarih</span><input type="date" name="date" value="${t}" required></label>
+        <label class="fl req"><span>Saat</span><input type="time" name="time" required></label>
+      </div>
+      ${placeField("pickup", "Alış yeri")}
+      ${placeField("dropoff", "Bırakış yeri")}
+      <div class="km-box" hidden></div>
+      <div class="row2">
+        <label class="fl req"><span>Yolcu adı</span><input name="customer_name" required></label>
+        <label class="fl"><span>Telefon</span><input name="customer_phone" type="tel" inputmode="tel" placeholder="+44 7700 … / 0532 …"><small class="muted" id="qEcho"></small></label>
+      </div>
+      <div class="row2">
+        <label class="fl"><span>Uyruk <small>(mesaj dili)</small></span><select name="nationality"><option value="">— seçin —</option>${countryOpts("")}</select></label>
+        <label class="fl"><span>Kişi</span><input name="passenger_count" type="number" min="1" inputmode="numeric" value="1"></label>
+      </div>
+      <div class="row2">
+        <label class="fl"><span>Uçuş kodu</span><input name="flight_no" placeholder="TK2554"></label>
+        <label class="fl ${co?.fee_mode === "none" ? "" : "req"}" ${co?.fee_mode === "none" ? "hidden" : ""}><span>Hak ediş ${co?.fee_mode === "km" ? "<small>(km'den)</small>" : ""}</span><input name="driver_fee" type="number" min="0" step="10" inputmode="decimal" ${co?.fee_mode === "none" ? "" : "required"}></label>
+      </div>
+      <button class="btn primary block" id="qSave">Kaydet (şoför sonra)</button>
+    </form>`, (el, close) => {
+    const f = $("#qf", el);
+    setupPlace(f, "pickup"); setupPlace(f, "dropoff");
+    f.elements.customer_phone.oninput = () => { $("#qEcho", el).textContent = phoneEcho(f.elements.customer_phone.value); };
+    f.elements.time.focus();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      const pv = f.querySelector('[data-place="pickup"]')._val || { name: v.pickup_q.trim(), lat: null, lng: null, id: null };
+      const dv = f.querySelector('[data-place="dropoff"]')._val || { name: v.dropoff_q.trim(), lat: null, lng: null, id: null };
+      const phone = v.customer_phone ? normPhone(v.customer_phone) : null;
+      if (v.customer_phone && !phone) return toast("Telefon numarası anlaşılamadı");
+      const pickupAt = localToIso(v.date, v.time);
+      if (new Date(pickupAt).getTime() < Date.now() - 15 * 60e3) return toast("Alış saati geçmişte kalıyor");
+      const isUuid = (x) => /^[0-9a-f-]{36}$/i.test(x || "");
+      const row = {
+        pickup_at: pickupAt,
+        pickup_place_id: isUuid(pv.id) ? pv.id : null, pickup_name: pv.name, pickup_lat: pv.lat ?? null, pickup_lng: pv.lng ?? null,
+        dropoff_place_id: isUuid(dv.id) ? dv.id : null, dropoff_name: dv.name, dropoff_lat: dv.lat ?? null, dropoff_lng: dv.lng ?? null,
+        customer_name: v.customer_name.trim(), customer_phone: phone, passenger_count: v.passenger_count ? Number(v.passenger_count) : null,
+        flight_no: v.flight_no ? v.flight_no.toUpperCase().replace(/\s+/g, "") : null,
+        driver_fee: Number(v.driver_fee || 0), driver_fee_currency: co?.fee_currency || "TRY",
+      };
+      if (f._dist) Object.assign(row, { distance_km: f._dist.km, duration_min: f._dist.min, distance_source: f._dist.source });
+      const btn = $("#qSave", el); btn.disabled = true; btn.textContent = "Kaydediliyor…";
+      try {
+        const same = pas.find((p) => (phone && p.phone === phone) || (!phone && p.full_name.toLocaleLowerCase("tr") === row.customer_name.toLocaleLowerCase("tr")));
+        const card = same || await api.savePassenger({ full_name: row.customer_name, phone, nationality: v.nationality || null });
+        if (card) row.passenger_id = card.id;
+        const out = await api.create(row, false);
+        toast(`#${out.no} kaydedildi · şoförü panoda üstüne sürükleyin`);
+        close(); renderBoard();
+      } catch (err) { toast(err.message); btn.disabled = false; btn.textContent = "Kaydet (şoför sonra)"; }
+    };
+  });
+}
+
 // ───── İş akışı panosu (masaüstü): şoförü işin üstüne sürükle → ata ─────
 async function renderBoard() {
   const t = todayLocal();
@@ -891,6 +957,7 @@ async function renderBoard() {
       <div class="seg" style="margin:0;width:auto">${[["today", "Bugün"], ["tomorrow", "Yarın"], ["week", "7 gün"]]
         .map(([k, l]) => `<button data-r="${k}" class="${state.boardRange === k ? "on" : ""}" style="padding:6px 14px">${l}</button>`).join("")}</div>
       <span class="muted">Şoförü bir işin üstüne sürükleyip bırak: iş ona atanır, WhatsApp'tan bildirilir.</span>
+      <button class="btn primary" id="quickNew" style="margin-left:auto">+ Hızlı iş</button>
     </div>
     <div class="pool"><b style="font-size:14px">Şoförler</b>
       ${active.map((d) => `<div class="dchip" draggable="true" data-drv="${esc(d.id)}" title="Sürükle"><span class="av">${esc(initials(d.full_name))}</span>${esc(d.full_name)}<small>· ${load(d) ? `${load(d)} iş` : "boşta"}</small></div>`).join("") || '<span class="muted">Aktif şoför yok</span>'}
@@ -899,6 +966,7 @@ async function renderBoard() {
       <section class="col"><h3>${title}<span class="n">${list.length}</span></h3>${list.map(card).join("") || '<p class="muted" style="font-size:13px;margin:4px">—</p>'}</section>`).join("")}
     </div>`;
   app.querySelectorAll(".seg button").forEach((x) => (x.onclick = () => { state.boardRange = x.dataset.r; renderBoard(); }));
+  $("#quickNew").onclick = () => quickJob();
   const byId = new Map(rows.map((r) => [r.id, r]));
   app.querySelectorAll(".bcard").forEach((el) => {
     el.onclick = () => openReservation(byId.get(el.dataset.id));
@@ -1113,8 +1181,8 @@ function setPlace(box, p) {
 
 /** Alış ve bırakış konumu belliyse karayolu km'si; km başı hakediş modunda ücret otomatik dolar */
 async function updateDistance(form) {
-  if (!form || form.id !== "nf") return;
-  const a = form.querySelector('[data-place="pickup"]')._val, b = form.querySelector('[data-place="dropoff"]')._val, box = $("#kmBox");
+  if (!form || !["nf", "qf"].includes(form.id)) return;
+  const a = form.querySelector('[data-place="pickup"]')._val, b = form.querySelector('[data-place="dropoff"]')._val, box = form.querySelector(".km-box");
   form._dist = null;
   if (a?.lat == null || b?.lat == null) { box.hidden = true; return; }
   box.hidden = false; box.textContent = "🛣️ Mesafe hesaplanıyor…";
