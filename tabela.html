@@ -36,7 +36,9 @@
     document.getElementById("wrap").innerHTML = '<p id="empty">Yolcu adı bulunamadı. Bu sayfa transfer mesajındaki tabela linkiyle açılır.</p>';
   } else {
     document.title = name + " · Karşılama";
-    el.textContent = name.toLocaleUpperCase("tr");
+    // Büyük harfe çevirmiyoruz: Türkçe kuralı yabancı isimde "i"yi "İ" yapar (VRİES), tersi Türk isminde "I" yapar.
+    // İsim panele nasıl yazıldıysa öyle görünür.
+    el.textContent = name;
     document.getElementById("co").textContent = co;
     document.getElementById("pax").textContent = pax > 1 ? pax + " kişi" : "";
   }
