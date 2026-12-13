@@ -339,7 +339,7 @@ const countryOfPhone = (p) => (DIAL.find(([c]) => String(p || "").startsWith(c))
 // Mesaj dili: kartta seçilen dil, yoksa uyruk. Telefon numarası dili/uyruğu belirlemez (yabancı yolcu Türk hattı kullanabilir).
 const langOf = (p) => (p.lang && LANGS[p.lang]) ? p.lang : (LANG_OF[(p.nationality || "").toUpperCase()] || "en");
 const countryOpts = (sel) => Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr"))
-  .map(([c, n]) => `<option value="${c}" ${sel === c ? "selected" : ""}>${flag(c)} ${esc(n)}</option>`).join("");
+  .map(([c, n]) => `<option value="${c}" ${sel === c ? "selected" : ""}>${esc(n)} ${flag(c)}</option>`).join(""); // isim önce: harfe basınca o harfle başlayan ülkeye gider
 /** Telefonun nasıl kaydedileceğini gösterir (yanlış yazılmış numara kaydetmeden görülsün) */
 const phoneEcho = (raw) => {
   if (!String(raw || "").trim()) return "";
