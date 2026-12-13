@@ -367,7 +367,8 @@ const normPhone = (raw) => {
   if (!raw) return null;
   let d = String(raw).replace(/[^\d+]/g, "");
   if (d.startsWith("+")) d = d.slice(1); else if (d.startsWith("00")) d = d.slice(2);
-  else if (d.length === 11 && d.startsWith("0")) d = "90" + d.slice(1); else if (d.length === 10 && d.startsWith("5")) d = "90" + d;
+  // "0532…" ve yanlışlıkla "+0532…" yazılmış Türk numarası; 10 hane "532…"
+  if (d.length === 11 && d.startsWith("0")) d = "90" + d.slice(1); else if (d.length === 10 && d.startsWith("5")) d = "90" + d;
   d = d.replace(/\D/g, "");
   return d.length >= 10 && d.length <= 15 ? d : null;
 };
@@ -599,7 +600,7 @@ async function realApi() {
       const [r] = must(await sb.from("reservations").insert({ ...row, status: "taslak", source: "panel", created_by: adminId }).select());
       if (!sendNow) return { no: r.no, status: "taslak" };
       const out = await fn({ action: "confirm", id: r.id });
-      return { no: r.no, status: out.status, sent: true };
+      return { no: r.no, status: out.status, sent: true, warnings: out.warnings || [] };
     },
     async assign(id, driverId) { return fn({ action: "assign", id, driver_id: driverId }); },
     async cancel(id) { await fn({ action: "cancel", id }); },
@@ -785,7 +786,7 @@ const feeSum = (rows) => {
 };
 const flightBad = (r) => r.flight_no && (["Canceled", "CanceledUncertain", "Diverted", "NotFound"].includes(r.flight_status) ||
   (r.flight_alert_min != null && r.flight_alert_min !== 9999 && Math.abs(r.flight_alert_min) >= 20));
-const MSG_ACTIONS = ["sofor_sesli_mesaj", "sofor_mesaj", "yolcuya_bilgi", "musteri_aldi", "tamamladi", "is_aldi"];
+const QUIET_ACTIONS = ["komut"]; // son hareketlerde gösterilmeyenler
 
 async function renderOps() {
   app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
@@ -809,7 +810,7 @@ async function renderOps() {
     const next = mine.filter((r) => r.status === "atandi" && new Date(r.pickup_at).getTime() > now - 3600e3).sort((a, b) => a.pickup_at.localeCompare(b.pickup_at))[0];
     return road ? { d, cls: "on", txt: `Yolda · #${road.no}` } : next ? { d, cls: "next", txt: `${localParts(next.pickup_at).time} işine hazır` } : { d, cls: "", txt: "Boşta" };
   }).sort((a, b) => ({ on: 0, next: 1, "": 2 }[a.cls] - { on: 0, next: 1, "": 2 }[b.cls]));
-  const msgs = acts.filter((a) => MSG_ACTIONS.includes(a.action)).slice(0, 6);
+  const msgs = acts.filter((a) => !QUIET_ACTIONS.includes(a.action)).slice(0, 8);
   const nowTxt = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
   app.innerHTML = `
     <div class="ops-h"><h2>${esc(dayTitle(t))}</h2><span class="muted">Ekran 30 sn'de bir kendini yeniler · ${nowTxt}</span></div>
@@ -1192,7 +1193,8 @@ function fillFromAi(out) {
   if (f.pickup_local) { set("date", f.pickup_local.slice(0, 10)); set("time", f.pickup_local.slice(11, 16)); }
   if (f.pickup) setPlace(form.querySelector('[data-place="pickup"]'), f.pickup);
   if (f.dropoff) setPlace(form.querySelector('[data-place="dropoff"]'), f.dropoff);
-  set("customer_name", f.customer_name); set("customer_phone", f.customer_phone ? prettyPhone(f.customer_phone) : null);
+  set("customer_name", f.customer_name); set("customer_phone", f.customer_phone ? prettyPhone(normPhone(f.customer_phone) || f.customer_phone) : null);
+  const ec = $("#phEcho"); if (ec) ec.textContent = phoneEcho(form.elements.customer_phone.value);
   set("passenger_count", f.passenger_count); set("flight_no", f.flight_no); set("note", f.note); set("driver_fee", f.driver_fee); if (f.driver_fee_currency) form.elements.driver_fee_currency.value = f.driver_fee_currency;
   set("customer_price", f.customer_price); if (f.customer_currency) form.elements.customer_currency.value = f.customer_currency;
   form.elements.driver.value = f.requested_driver_id || "";
@@ -1238,7 +1240,8 @@ async function save(form) {
     }
     if (pas) row.passenger_id = pas.id;
     const out = await api.create(row, true);
-    toast(out.status === "atandi" ? `#${out.no} şoföre gönderildi ✅` : `#${out.no} havuza gönderildi 📣`);
+    const w = out.warnings || [];
+    toast((out.status === "atandi" ? `#${out.no} şoföre atandı ✅` : `#${out.no} havuza gönderildi 📣`) + (w.length ? " ⚠️ " + w.join(" ") : ""));
     state.range = "week"; go("list");
   } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = "Kaydet ve WhatsApp'tan gönder"; }
 }
