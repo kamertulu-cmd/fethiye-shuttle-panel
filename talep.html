@@ -8,6 +8,7 @@
 <title>Transfer talebi · Transfer request</title>
 <style>
   * { box-sizing: border-box; margin: 0; }
+  [hidden] { display: none !important; }
   body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f1f5f9; color: #0f172a; padding: 20px 14px 40px; }
   .wrap { max-width: 560px; margin: 0 auto; display: grid; gap: 14px; }
   header { display: grid; gap: 4px; }
@@ -17,7 +18,7 @@
   form, .card { background: #fff; border-radius: 16px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 1px 3px #0f172a14; }
   label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: #334155; }
   label small { font-weight: 400; color: #64748b; }
-  .req::after { content: " *"; color: #dc2626; }
+  .r { color: #dc2626; }
   input, select, textarea { font: inherit; font-size: 16px; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: inherit; width: 100%; }
   textarea { min-height: 70px; resize: vertical; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -38,17 +39,17 @@
   </header>
 
   <form id="f" hidden>
-    <label class="req">Yolcu adı soyadı <small>Passenger full name</small><input name="customer_name" autocomplete="off" required maxlength="80"></label>
+    <label><span>Yolcu adı soyadı <span class="r">*</span></span><small>Passenger full name</small><input name="customer_name" autocomplete="off" required maxlength="80"></label>
     <div class="row2">
       <label>Telefon <small>Phone (WhatsApp)</small><input name="phone" type="tel" placeholder="+49 151 …" maxlength="30"></label>
       <label>Uyruk <small>Nationality</small><select name="nationality" id="nat"><option value="">—</option></select></label>
     </div>
     <div class="row2">
-      <label class="req">Tarih <small>Date</small><input name="date" type="date" required></label>
-      <label class="req">Alış saati <small>Pickup time</small><input name="time" type="time" required></label>
+      <label><span>Tarih <span class="r">*</span></span><small>Date</small><input name="date" type="date" required></label>
+      <label><span>Alış saati <span class="r">*</span></span><small>Pickup time</small><input name="time" type="time" required></label>
     </div>
-    <label class="req">Alış yeri <small>Pickup (airport, hotel, clinic…)</small><input name="pickup" required maxlength="120" placeholder="Sabiha Gökçen Havalimanı"></label>
-    <label class="req">Bırakış yeri <small>Drop-off</small><input name="dropoff" required maxlength="120" placeholder="Florence Nightingale Hastanesi"></label>
+    <label><span>Alış yeri <span class="r">*</span></span><small>Pickup (airport, hotel, clinic…)</small><input name="pickup" required maxlength="120" placeholder="Sabiha Gökçen Havalimanı"></label>
+    <label><span>Bırakış yeri <span class="r">*</span></span><small>Drop-off</small><input name="dropoff" required maxlength="120" placeholder="Florence Nightingale Hastanesi"></label>
     <div class="row2">
       <label>Kişi sayısı <small>Passengers</small><input name="pax" type="number" min="1" max="50" value="1"></label>
       <label>Uçuş kodu <small>Flight no.</small><input name="flight" maxlength="10" placeholder="TK1234"></label>
