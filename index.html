@@ -567,6 +567,7 @@ function demoApi() {
     },
     async company() { return { ...demoCompany }; },
     async demoReset() { return { ok: true, count: 0 }; },
+    async agencies() { return []; }, async addAgency(name) { return { id: "x", name, token: "0".repeat(32), active: true }; }, async setAgency() {},
     async demoFlight() { return { ok: true, warnings: [] }; },
     async linked() { return []; },
     async setCompany(id, name) { demoCompany.name = name; },
@@ -657,6 +658,9 @@ async function realApi() {
     },
     async assign(id, driverId) { return fn({ action: "assign", id, driver_id: driverId }); },
     async demoReset() { return fn({ action: "demo_reset" }); },
+    async agencies() { return must(await sb.from("agencies").select("id, name, token, active, created_at").order("created_at")); },
+    async addAgency(name) { return must(await sb.from("agencies").insert({ name }).select("id, name, token, active, created_at").single()); },
+    async setAgency(id, active) { return must(await sb.from("agencies").update({ active }).eq("id", id)); },
     async demoFlight(id, min) { return fn({ action: "demo_flight", id, min }); },
     async linked(r) {
       const ors = [`return_of.eq.${r.id}`]; if (r.return_of) ors.push(`id.eq.${r.return_of}`);
@@ -1662,6 +1666,7 @@ function editDriver(d) {
 const ACTIONS = {
   demo_sifirla: ["🧪", "demoyu sıfırladı"],
   yolcuya_takip: ["📍", "yolcuya canlı takip linki"],
+  ajans_talep: ["🏥", "ajans talebi"],
   sesli_mesaj: ["🎤", "sesli mesaj"], yazili_mesaj: ["💬", "yazılı mesaj"], kayit: ["📝", "kayıt"], onay: ["✅", "onay"],
   atama: ["👤", "şoför atama"], havuz: ["🔁", "havuza gönderme"], iptal: ["❌", "iptal"],
   is_aldi: ["🚐", "iş aldı"], musteri_aldi: ["🟢", "müşteri aldı"], tamamladi: ["🏁", "tamamladı"], komut: ["📋", "komut"],
@@ -1766,7 +1771,19 @@ async function renderSummary() {
       <small class="muted">Bu bir demo firması. Sıfırlayınca bütün işler, cari ve hareketler silinir; örnek işler bugüne göre yeniden kurulur (geçmiştekiler tamamlanmış, gelecektekiler atanmış görünür). WhatsApp mesajı gitmez.</small>
       <button class="btn" id="demoReset">↺ Demoyu sıfırla</button>
     </div>` : "";
-  app.innerHTML = coCard + setCard + demoCard + `
+  const agencies = co ? await api.agencies().catch(() => []) : [];
+  const agencyUrl = (a) => new URL("talep.html?a=" + a.token, location.href).href;
+  const agencyCard = co ? `
+    <div class="card" style="padding:14px;display:grid;gap:10px">
+      <b>🏥 Ajans / hastane talep linkleri</b>
+      <small class="muted">Her ajansa ayrı link verin. Ajans formdan transfer ister; talep burada "taslak" olarak düşer, size WhatsApp'tan onaya gelir. Ajans aynı linkten onay durumunu ve aracı izler.</small>
+      ${agencies.map((a) => `<div class="set-row" style="flex-wrap:wrap;gap:8px">
+        <span>${esc(a.name)} ${a.active ? "" : '<small class="muted">(kapalı)</small>'}</span>
+        <span style="display:flex;gap:6px"><button class="btn" data-ag-copy="${esc(a.id)}">🔗 Linki kopyala</button>
+        <button class="btn" data-ag-toggle="${esc(a.id)}">${a.active ? "Kapat" : "Aç"}</button></span></div>`).join("") || '<small class="muted">Henüz ajans yok.</small>'}
+      <div style="display:flex;gap:8px"><input id="agName" placeholder="Ajans veya hastane adı" maxlength="80"><button class="btn primary" id="agAdd">Ekle</button></div>
+    </div>` : "";
+  app.innerHTML = coCard + setCard + demoCard + agencyCard + `
     <div class="day-h">Bugün</div>
     <div class="stats">
       <div class="card stat"><div class="k">Bugünkü transfer</div><div class="v">${today.filter((r) => r.status !== "iptal").length}</div></div>
@@ -1787,6 +1804,22 @@ async function renderSummary() {
     </tbody></table></div>`;
   if (co) {
     const saveSet = async (patch, msg) => { try { await api.setCompanySettings(co.id, patch); Object.assign(co, patch); toast(msg || "Kaydedildi"); } catch (err) { toast(err.message); } };
+    const copyAgency = async (a) => {
+      const url = agencyUrl(a);
+      try { await navigator.clipboard.writeText(url); toast(`${a.name} linki kopyalandı`); }
+      catch { sheet(`<h2>${esc(a.name)} talep linki</h2><input readonly value="${esc(url)}" onclick="this.select()">`, () => {}); }
+    };
+    app.querySelectorAll("[data-ag-copy]").forEach((b) => (b.onclick = () => copyAgency(agencies.find((a) => a.id === b.dataset.agCopy))));
+    app.querySelectorAll("[data-ag-toggle]").forEach((b) => (b.onclick = async () => {
+      const a = agencies.find((x) => x.id === b.dataset.agToggle);
+      try { await api.setAgency(a.id, !a.active); toast(a.active ? `${a.name} linki kapatıldı` : `${a.name} linki açıldı`); renderSummary(); } catch (e) { toast(e.message); }
+    }));
+    const agAdd = $("#agAdd");
+    if (agAdd) agAdd.onclick = async () => {
+      const name = $("#agName").value.trim();
+      if (name.length < 2) return toast("Ajans adını yazın");
+      try { const a = await api.addAgency(name); await copyAgency(a); renderSummary(); } catch (e) { toast(e.message); }
+    };
     const dr = $("#demoReset");
     if (dr) dr.onclick = async () => {
       if (!(await ask("Demo firmasının bütün işleri, carileri ve hareketleri silinip örnek veriler yeniden kurulsun mu?", "Sıfırla"))) return;

@@ -40,31 +40,40 @@
   const token = q.get("t") || new URLSearchParams(location.hash.slice(1)).get("t") || "";
   // Yolcunun telefon diline göre metinler (yoksa İngilizce)
   const T = {
-    en: { pick: "Pickup", drv: "Driver", veh: "Vehicle", bekliyor: "Your driver will start sharing the location soon", yolda: "Your driver is on the way",
+    en: { onay: "Your request has been received and is awaiting confirmation", onaylandi: "Confirmed — a driver is being assigned", iptal: "This transfer has been cancelled",
+      pick: "Pickup", drv: "Driver", veh: "Vehicle", bekliyor: "Your driver will start sharing the location soon", yolda: "Your driver is on the way",
       arac: "You are on your way — have a good trip", bitti: "This transfer has ended. Thank you!", upd: "Updated {m} min ago", now: "Updated just now",
       away: "about {k} km away", bad: "This link is not valid." },
-    tr: { pick: "Alış", drv: "Şoför", veh: "Araç", bekliyor: "Şoförünüz birazdan konum paylaşmaya başlayacak", yolda: "Şoförünüz yolda",
+    tr: { onay: "Talebiniz alındı, onay bekleniyor", onaylandi: "Onaylandı, şoför atanıyor", iptal: "Bu transfer iptal edildi",
+      pick: "Alış", drv: "Şoför", veh: "Araç", bekliyor: "Şoförünüz birazdan konum paylaşmaya başlayacak", yolda: "Şoförünüz yolda",
       arac: "Yoldasınız, iyi yolculuklar", bitti: "Bu transfer tamamlandı. Teşekkürler!", upd: "{m} dk önce güncellendi", now: "Az önce güncellendi",
       away: "yaklaşık {k} km uzakta", bad: "Bu link geçersiz." },
-    de: { pick: "Abholung", drv: "Fahrer", veh: "Fahrzeug", bekliyor: "Ihr Fahrer teilt seinen Standort in Kürze", yolda: "Ihr Fahrer ist unterwegs",
+    de: { onay: "Ihre Anfrage ist eingegangen und wird bestätigt", onaylandi: "Bestätigt – ein Fahrer wird zugewiesen", iptal: "Dieser Transfer wurde storniert",
+      pick: "Abholung", drv: "Fahrer", veh: "Fahrzeug", bekliyor: "Ihr Fahrer teilt seinen Standort in Kürze", yolda: "Ihr Fahrer ist unterwegs",
       arac: "Sie sind unterwegs – gute Fahrt", bitti: "Dieser Transfer ist beendet. Vielen Dank!", upd: "Vor {m} Min. aktualisiert", now: "Gerade aktualisiert",
       away: "etwa {k} km entfernt", bad: "Dieser Link ist ungültig." },
-    fr: { pick: "Prise en charge", drv: "Chauffeur", veh: "Véhicule", bekliyor: "Votre chauffeur partagera bientôt sa position", yolda: "Votre chauffeur est en route",
+    fr: { onay: "Votre demande a été reçue et attend confirmation", onaylandi: "Confirmé — un chauffeur est en cours d’attribution", iptal: "Ce transfert a été annulé",
+      pick: "Prise en charge", drv: "Chauffeur", veh: "Véhicule", bekliyor: "Votre chauffeur partagera bientôt sa position", yolda: "Votre chauffeur est en route",
       arac: "Vous êtes en route — bon voyage", bitti: "Ce transfert est terminé. Merci !", upd: "Mis à jour il y a {m} min", now: "Mis à jour à l'instant",
       away: "à environ {k} km", bad: "Ce lien n'est pas valide." },
-    es: { pick: "Recogida", drv: "Conductor", veh: "Vehículo", bekliyor: "Su conductor compartirá su ubicación en breve", yolda: "Su conductor está en camino",
+    es: { onay: "Hemos recibido su solicitud y está pendiente de confirmación", onaylandi: "Confirmado: se está asignando un conductor", iptal: "Este traslado ha sido cancelado",
+      pick: "Recogida", drv: "Conductor", veh: "Vehículo", bekliyor: "Su conductor compartirá su ubicación en breve", yolda: "Su conductor está en camino",
       arac: "Está en camino — buen viaje", bitti: "Este traslado ha terminado. ¡Gracias!", upd: "Actualizado hace {m} min", now: "Actualizado ahora mismo",
       away: "a unos {k} km", bad: "Este enlace no es válido." },
-    it: { pick: "Ritiro", drv: "Autista", veh: "Veicolo", bekliyor: "Il suo autista condividerà a breve la posizione", yolda: "Il suo autista è in arrivo",
+    it: { onay: "La sua richiesta è stata ricevuta ed è in attesa di conferma", onaylandi: "Confermato: stiamo assegnando un autista", iptal: "Questo transfer è stato annullato",
+      pick: "Ritiro", drv: "Autista", veh: "Veicolo", bekliyor: "Il suo autista condividerà a breve la posizione", yolda: "Il suo autista è in arrivo",
       arac: "È in viaggio — buon viaggio", bitti: "Questo transfer è terminato. Grazie!", upd: "Aggiornato {m} min fa", now: "Aggiornato ora",
       away: "a circa {k} km", bad: "Questo link non è valido." },
-    nl: { pick: "Ophalen", drv: "Chauffeur", veh: "Voertuig", bekliyor: "Uw chauffeur deelt zo meteen zijn locatie", yolda: "Uw chauffeur is onderweg",
+    nl: { onay: "Uw aanvraag is ontvangen en wacht op bevestiging", onaylandi: "Bevestigd — er wordt een chauffeur toegewezen", iptal: "Deze transfer is geannuleerd",
+      pick: "Ophalen", drv: "Chauffeur", veh: "Voertuig", bekliyor: "Uw chauffeur deelt zo meteen zijn locatie", yolda: "Uw chauffeur is onderweg",
       arac: "U bent onderweg — goede reis", bitti: "Deze transfer is afgerond. Bedankt!", upd: "{m} min geleden bijgewerkt", now: "Zojuist bijgewerkt",
       away: "ongeveer {k} km verwijderd", bad: "Deze link is ongeldig." },
-    ru: { pick: "Посадка", drv: "Водитель", veh: "Автомобиль", bekliyor: "Водитель скоро начнёт делиться местоположением", yolda: "Водитель уже едет к вам",
+    ru: { onay: "Заявка получена и ожидает подтверждения", onaylandi: "Подтверждено — назначаем водителя", iptal: "Этот трансфер отменён",
+      pick: "Посадка", drv: "Водитель", veh: "Автомобиль", bekliyor: "Водитель скоро начнёт делиться местоположением", yolda: "Водитель уже едет к вам",
       arac: "Вы в пути — приятной поездки", bitti: "Трансфер завершён. Спасибо!", upd: "Обновлено {m} мин назад", now: "Только что обновлено",
       away: "примерно {k} км", bad: "Ссылка недействительна." },
-    ar: { pick: "مكان الاستقبال", drv: "السائق", veh: "السيارة", bekliyor: "سيبدأ سائقك بمشاركة موقعه قريبًا", yolda: "سائقك في الطريق",
+    ar: { onay: "تم استلام طلبك وهو بانتظار التأكيد", onaylandi: "تم التأكيد — جارٍ تعيين سائق", iptal: "تم إلغاء هذه الرحلة",
+      pick: "مكان الاستقبال", drv: "السائق", veh: "السيارة", bekliyor: "سيبدأ سائقك بمشاركة موقعه قريبًا", yolda: "سائقك في الطريق",
       arac: "أنت في الطريق — رحلة سعيدة", bitti: "انتهت هذه الرحلة. شكرًا لك!", upd: "تم التحديث قبل {m} دقيقة", now: "تم التحديث الآن",
       away: "على بعد {k} كم تقريبًا", bad: "هذا الرابط غير صالح." },
   };
@@ -125,7 +134,7 @@
       if (pts.length === 2) { map.fitBounds(L.latLngBounds(pts), { padding: [50, 50] }); fitted = true; }
       else if (pts.length === 1) map.setView(pts[0], 14);
     }
-    if (d.stage === "bitti") clearInterval(timer);
+    if (d.stage === "bitti" || d.stage === "iptal") clearInterval(timer);
   }
   function bad() { document.body.innerHTML = `<p class="msg">${t.bad}</p>`; clearInterval(timer); }
   const timer = setInterval(load, 15000);
