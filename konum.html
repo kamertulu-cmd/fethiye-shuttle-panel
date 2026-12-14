@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f172a">
+<title>Konum paylaş · ShuttlePing</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0f172a; color: #e2e8f0;
+    min-height: 100vh; padding: max(20px, env(safe-area-inset-top)) 18px 28px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #1e293b; border-radius: 16px; padding: 16px; display: grid; gap: 6px; }
+  .muted { color: #94a3b8; font-size: 14px; }
+  h1 { font-size: 20px; }
+  .big { font-size: 17px; font-weight: 600; }
+  button { font: inherit; border: 0; border-radius: 14px; padding: 18px; font-size: 18px; font-weight: 700; cursor: pointer; width: 100%; }
+  #go { background: #22c55e; color: #052e16; }
+  #stop { background: #334155; color: #e2e8f0; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #64748b; margin-right: 8px; vertical-align: 1px; }
+  .on .dot { background: #22c55e; box-shadow: 0 0 0 0 #22c55e88; animation: p 1.6s infinite; }
+  @keyframes p { to { box-shadow: 0 0 0 12px #22c55e00; } }
+  #state { font-size: 16px; font-weight: 600; }
+  .warn { background: #422006; color: #fde68a; border-radius: 12px; padding: 12px; font-size: 14px; }
+</style>
+</head>
+<body>
+  <h1>📍 Konumunu yolcuyla paylaş</h1>
+  <div class="card" id="job"><span class="muted">Yükleniyor…</span></div>
+  <div class="card" id="stateBox"><div id="state"><span class="dot"></span>Paylaşım kapalı</div><div class="muted" id="detail"></div></div>
+  <button id="go" hidden>Yola çıktım, paylaşmaya başla</button>
+  <button id="stop" hidden>Paylaşımı durdur</button>
+  <div class="warn" id="tip" hidden>Bu sayfa açık kalsın. Ekranı kapatır veya başka uygulamaya geçerseniz konum güncellenmeyebilir.
+    Yolcuya ilk konumunuzla birlikte takip linki gider.</div>
+<script>
+  const API = "https://zmdomdgpismfydtlmhyh.supabase.co/functions/v1/shuttle/track";
+  const token = new URLSearchParams(location.hash.slice(1)).get("d") || "";
+  const $ = (id) => document.getElementById(id);
+  const hm = (d) => new Date(d).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  let watch = null, lastSent = 0, lastPos = null, lock = null, info = null;
+  const SEND_EVERY = 15000;
+
+  function setState(on, text, detail) {
+    $("stateBox").classList.toggle("on", on);
+    $("state").innerHTML = '<span class="dot"></span>' + esc(text);
+    $("detail").textContent = detail || "";
+  }
+
+  async function load() {
+    if (!/^[0-9a-f]{32}$/.test(token)) { $("job").innerHTML = '<span class="big">Link geçersiz</span><span class="muted">Transfer mesajındaki linki açın.</span>'; return; }
+    const res = await fetch(API + "?d=" + token).then((r) => r.json()).catch(() => null);
+    if (!res?.ok) { $("job").innerHTML = '<span class="big">Link geçersiz</span><span class="muted">Transfer mesajındaki linki açın.</span>'; return; }
+    info = res;
+    $("job").innerHTML = `<span class="muted">Transfer #${res.no}</span><span class="big">${esc(res.customer)}</span>
+      <span>${hm(res.pickup_at)} · ${esc(res.pickup)}</span>`;
+    if (!res.open) { setState(false, "Bu transfer kapandı", "Konum paylaşımına gerek yok."); return; }
+    $("go").hidden = false;
+    if (res.starts_at) setState(false, "Paylaşım kapalı", `Paylaşım ${hm(res.starts_at)}'dan itibaren yolcuya görünür. Erken başlatırsanız o saate kadar konum gönderilmez.`);
+  }
+
+  async function send(pos) {
+    lastPos = pos;
+    const now = Date.now();
+    if (now - lastSent < SEND_EVERY) return;
+    lastSent = now;
+    const { latitude: lat, longitude: lng, accuracy: acc } = pos.coords;
+    const out = await fetch(API, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ d: token, lat, lng, acc }) }).then((r) => r.json()).catch(() => null);
+    const t = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    if (out?.saved) setState(true, "Yolcu aracınızı görüyor", `Son gönderim ${t} · doğruluk ~${Math.round(acc)} m`);
+    else if (out?.error === "erken") setState(true, "Bekleniyor", `Alış saatine 3 saatten fazla var; ${hm(info.starts_at)}'dan itibaren gönderilecek.`);
+    else if (out?.error === "kapali") { stop(); setState(false, "Bu transfer kapandı", "Paylaşım durduruldu."); }
+    else if (!out) setState(true, "Bağlantı yok", "İnternet gelince gönderim sürecek.");
+  }
+
+  async function start() {
+    if (!navigator.geolocation) return setState(false, "Bu telefon konum vermiyor", "");
+    setState(true, "Konum alınıyor…", "Konum izni sorulursa \"İzin ver\" deyin.");
+    lastSent = 0;
+    watch = navigator.geolocation.watchPosition(send, (e) => {
+      setState(false, "Konum alınamadı", e.code === 1 ? "Konum izni verilmedi. Telefon ayarlarından tarayıcıya konum izni verin." : "Açık alanda tekrar deneyin.");
+      $("go").hidden = false; $("stop").hidden = true;
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+    // konum değişmese de (trafikte beklerken) arada bir gönder
+    window.__tick = setInterval(() => lastPos && send(lastPos), SEND_EVERY);
+    try { lock = await navigator.wakeLock?.request("screen"); } catch { /* izin yoksa geç */ }
+    $("go").hidden = true; $("stop").hidden = false; $("tip").hidden = false;
+  }
+
+  function stop() {
+    if (watch != null) navigator.geolocation.clearWatch(watch);
+    clearInterval(window.__tick);
+    watch = null; lock?.release?.(); lock = null;
+    $("go").hidden = !info?.open; $("stop").hidden = true;
+    setState(false, "Paylaşım durduruldu", "");
+  }
+
+  $("go").onclick = start;
+  $("stop").onclick = stop;
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "visible" && watch != null) { try { lock = await navigator.wakeLock?.request("screen"); } catch {} }
+  });
+  load();
+</script>
+</body>
+</html>

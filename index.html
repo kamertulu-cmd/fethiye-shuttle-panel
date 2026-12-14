@@ -1079,6 +1079,8 @@ async function openReservation(r) {
       ${outbound ? `<dt>Gidiş işi</dt><dd>${tripTxt(outbound)}</dd>` : ""}
       ${back ? `<dt>Dönüş işi</dt><dd>${tripTxt(back)}</dd>` : ""}
       <dt>Tabela</dt><dd><a href="${esc(signUrl(r, co?.name))}" target="_blank" rel="noopener">🪧 Karşılama tabelasını aç ↗</a></dd>
+      ${r.track_token ? `<dt>Canlı takip</dt><dd><a href="${esc(new URL("takip.html?t=" + r.track_token, location.href).href)}" target="_blank" rel="noopener">📍 Yolcunun gördüğü harita ↗</a>
+        <small class="muted">${r.loc_at ? `son konum ${esc(localParts(r.loc_at).time)}` : "şoför henüz konum paylaşmadı"}${r.track_sent_at ? " · yolcuya link gitti" : ""}</small></dd>` : ""}
       <dt>Hak ediş</dt><dd><b>${fee(r)}</b></dd>
       <dt>Müşteri fiyatı</dt><dd>${priceText(r) || '<span class="muted">girilmedi</span>'}</dd>
       <dt>Şoför</dt><dd>${esc(r.driver?.full_name || "—")}${r.passenger_notified_at ? ' <small class="muted">· yolcuya şoför bilgisi gitti</small>' : ""}</dd>
@@ -1659,6 +1661,7 @@ function editDriver(d) {
 // ───── Hareketler ─────
 const ACTIONS = {
   demo_sifirla: ["🧪", "demoyu sıfırladı"],
+  yolcuya_takip: ["📍", "yolcuya canlı takip linki"],
   sesli_mesaj: ["🎤", "sesli mesaj"], yazili_mesaj: ["💬", "yazılı mesaj"], kayit: ["📝", "kayıt"], onay: ["✅", "onay"],
   atama: ["👤", "şoför atama"], havuz: ["🔁", "havuza gönderme"], iptal: ["❌", "iptal"],
   is_aldi: ["🚐", "iş aldı"], musteri_aldi: ["🟢", "müşteri aldı"], tamamladi: ["🏁", "tamamladı"], komut: ["📋", "komut"],

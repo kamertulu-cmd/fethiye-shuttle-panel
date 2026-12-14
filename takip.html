@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<title>Transfer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0f172a; background: #f1f5f9; display: flex; flex-direction: column; }
+  #map { flex: 1; min-height: 50vh; }
+  #panel { background: #fff; padding: 16px 18px max(18px, env(safe-area-inset-bottom)); box-shadow: 0 -4px 20px #0f172a1a; display: grid; gap: 8px; z-index: 1000; }
+  #co { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #64748b; font-weight: 600; }
+  #status { font-size: 20px; font-weight: 700; }
+  .row { display: flex; gap: 8px; align-items: baseline; font-size: 15px; }
+  .row b { min-width: 6.5em; color: #475569; font-weight: 600; }
+  #upd { font-size: 13px; color: #64748b; }
+  .pin { font-size: 30px; line-height: 30px; text-align: center; filter: drop-shadow(0 2px 2px #0005); }
+  .msg { padding: 40px 20px; text-align: center; font-size: 17px; color: #475569; }
+  [dir=rtl] .row b { min-width: 7em; }
+</style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="panel">
+    <div id="co"></div>
+    <div id="status">…</div>
+    <div class="row"><b id="lPick"></b><span id="pick"></span></div>
+    <div class="row" id="drvRow" hidden><b id="lDrv"></b><span id="drv"></span></div>
+    <div class="row" id="vehRow" hidden><b id="lVeh"></b><span id="veh"></span></div>
+    <div id="upd"></div>
+  </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+  const API = "https://zmdomdgpismfydtlmhyh.supabase.co/functions/v1/shuttle/track";
+  const q = new URLSearchParams(location.search);
+  const token = q.get("t") || new URLSearchParams(location.hash.slice(1)).get("t") || "";
+  // Yolcunun telefon diline göre metinler (yoksa İngilizce)
+  const T = {
+    en: { pick: "Pickup", drv: "Driver", veh: "Vehicle", bekliyor: "Your driver will start sharing the location soon", yolda: "Your driver is on the way",
+      arac: "You are on your way — have a good trip", bitti: "This transfer has ended. Thank you!", upd: "Updated {m} min ago", now: "Updated just now",
+      away: "about {k} km away", bad: "This link is not valid." },
+    tr: { pick: "Alış", drv: "Şoför", veh: "Araç", bekliyor: "Şoförünüz birazdan konum paylaşmaya başlayacak", yolda: "Şoförünüz yolda",
+      arac: "Yoldasınız, iyi yolculuklar", bitti: "Bu transfer tamamlandı. Teşekkürler!", upd: "{m} dk önce güncellendi", now: "Az önce güncellendi",
+      away: "yaklaşık {k} km uzakta", bad: "Bu link geçersiz." },
+    de: { pick: "Abholung", drv: "Fahrer", veh: "Fahrzeug", bekliyor: "Ihr Fahrer teilt seinen Standort in Kürze", yolda: "Ihr Fahrer ist unterwegs",
+      arac: "Sie sind unterwegs – gute Fahrt", bitti: "Dieser Transfer ist beendet. Vielen Dank!", upd: "Vor {m} Min. aktualisiert", now: "Gerade aktualisiert",
+      away: "etwa {k} km entfernt", bad: "Dieser Link ist ungültig." },
+    fr: { pick: "Prise en charge", drv: "Chauffeur", veh: "Véhicule", bekliyor: "Votre chauffeur partagera bientôt sa position", yolda: "Votre chauffeur est en route",
+      arac: "Vous êtes en route — bon voyage", bitti: "Ce transfert est terminé. Merci !", upd: "Mis à jour il y a {m} min", now: "Mis à jour à l'instant",
+      away: "à environ {k} km", bad: "Ce lien n'est pas valide." },
+    es: { pick: "Recogida", drv: "Conductor", veh: "Vehículo", bekliyor: "Su conductor compartirá su ubicación en breve", yolda: "Su conductor está en camino",
+      arac: "Está en camino — buen viaje", bitti: "Este traslado ha terminado. ¡Gracias!", upd: "Actualizado hace {m} min", now: "Actualizado ahora mismo",
+      away: "a unos {k} km", bad: "Este enlace no es válido." },
+    it: { pick: "Ritiro", drv: "Autista", veh: "Veicolo", bekliyor: "Il suo autista condividerà a breve la posizione", yolda: "Il suo autista è in arrivo",
+      arac: "È in viaggio — buon viaggio", bitti: "Questo transfer è terminato. Grazie!", upd: "Aggiornato {m} min fa", now: "Aggiornato ora",
+      away: "a circa {k} km", bad: "Questo link non è valido." },
+    nl: { pick: "Ophalen", drv: "Chauffeur", veh: "Voertuig", bekliyor: "Uw chauffeur deelt zo meteen zijn locatie", yolda: "Uw chauffeur is onderweg",
+      arac: "U bent onderweg — goede reis", bitti: "Deze transfer is afgerond. Bedankt!", upd: "{m} min geleden bijgewerkt", now: "Zojuist bijgewerkt",
+      away: "ongeveer {k} km verwijderd", bad: "Deze link is ongeldig." },
+    ru: { pick: "Посадка", drv: "Водитель", veh: "Автомобиль", bekliyor: "Водитель скоро начнёт делиться местоположением", yolda: "Водитель уже едет к вам",
+      arac: "Вы в пути — приятной поездки", bitti: "Трансфер завершён. Спасибо!", upd: "Обновлено {m} мин назад", now: "Только что обновлено",
+      away: "примерно {k} км", bad: "Ссылка недействительна." },
+    ar: { pick: "مكان الاستقبال", drv: "السائق", veh: "السيارة", bekliyor: "سيبدأ سائقك بمشاركة موقعه قريبًا", yolda: "سائقك في الطريق",
+      arac: "أنت في الطريق — رحلة سعيدة", bitti: "انتهت هذه الرحلة. شكرًا لك!", upd: "تم التحديث قبل {m} دقيقة", now: "تم التحديث الآن",
+      away: "على بعد {k} كم تقريبًا", bad: "هذا الرابط غير صالح." },
+  };
+  const lang = (navigator.languages || [navigator.language || "en"]).map((l) => l.slice(0, 2).toLowerCase()).find((l) => T[l]) || "en";
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  if (lang === "ar") document.documentElement.dir = "rtl";
+  const $ = (id) => document.getElementById(id);
+  $("lPick").textContent = t.pick; $("lDrv").textContent = t.drv; $("lVeh").textContent = t.veh;
+
+  const map = L.map("map", { zoomControl: false, attributionControl: true }).setView([41.0, 29.0], 11);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(map);
+  const icon = (e) => L.divIcon({ className: "", html: `<div class="pin">${e}</div>`, iconSize: [30, 30], iconAnchor: [15, 28] });
+  let car = null, pin = null, fitted = false;
+
+  const km = (a, b) => {
+    const R = 6371, r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+    const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(x));
+  };
+
+  async function load() {
+    if (!/^[0-9a-f]{32}$/.test(token)) return bad();
+    const d = await fetch(API + "?t=" + token).then((r) => r.json()).catch(() => null);
+    if (!d) return;            // bağlantı yok: sonraki denemede
+    if (!d.ok) return bad();
+    $("co").textContent = d.company || "";
+    const time = new Date(d.pickup.at).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
+    $("pick").textContent = `${time} · ${d.pickup.name}`;
+    $("drvRow").hidden = !d.driver; $("drv").textContent = d.driver || "";
+    $("vehRow").hidden = !d.vehicle; $("veh").textContent = d.vehicle || "";
+    let status = t[d.stage] || "";
+    if (d.pickup.lat != null && !pin) pin = L.marker([d.pickup.lat, d.pickup.lng], { icon: icon("📍") }).addTo(map);
+    if (d.loc) {
+      const ll = [d.loc.lat, d.loc.lng];
+      if (!car) car = L.marker(ll, { icon: icon("🚐"), zIndexOffset: 1000 }).addTo(map); else car.setLatLng(ll);
+      const mins = Math.max(0, Math.round((Date.now() - new Date(d.loc.at).getTime()) / 60000));
+      $("upd").textContent = mins < 1 ? t.now : t.upd.replace("{m}", mins);
+      if (d.stage === "yolda" && d.pickup.lat != null) {
+        const k = km(d.loc, { lat: d.pickup.lat, lng: d.pickup.lng });
+        if (k >= 0.3) status += " · " + t.away.replace("{k}", k < 10 ? k.toFixed(1) : Math.round(k));
+      }
+    } else { $("upd").textContent = ""; if (car) { map.removeLayer(car); car = null; } }
+    $("status").textContent = status;
+    if (!fitted) {
+      const pts = [car?.getLatLng(), pin?.getLatLng()].filter(Boolean);
+      if (pts.length === 2) { map.fitBounds(L.latLngBounds(pts), { padding: [50, 50] }); fitted = true; }
+      else if (pts.length === 1) map.setView(pts[0], 14);
+    }
+    if (d.stage === "bitti") clearInterval(timer);
+  }
+  function bad() { document.body.innerHTML = `<p class="msg">${t.bad}</p>`; clearInterval(timer); }
+  const timer = setInterval(load, 15000);
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && load());
+  load();
+</script>
+</body>
+</html>
