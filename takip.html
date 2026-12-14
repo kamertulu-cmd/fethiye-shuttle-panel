@@ -68,6 +68,17 @@
       arac: "أنت في الطريق — رحلة سعيدة", bitti: "انتهت هذه الرحلة. شكرًا لك!", upd: "تم التحديث قبل {m} دقيقة", now: "تم التحديث الآن",
       away: "على بعد {k} كم تقريبًا", bad: "هذا الرابط غير صالح." },
   };
+  // Araç rengi panelde Türkçe yazılır; sık renkler yolcunun diline çevrilir
+  const COLORS = {
+    beyaz: ["White", "Weiß", "Blanc", "Blanco", "Bianco", "Wit", "Белый", "أبيض"], siyah: ["Black", "Schwarz", "Noir", "Negro", "Nero", "Zwart", "Чёрный", "أسود"],
+    gri: ["Grey", "Grau", "Gris", "Gris", "Grigio", "Grijs", "Серый", "رمادي"], "gümüş": ["Silver", "Silber", "Argent", "Plateado", "Argento", "Zilver", "Серебристый", "فضي"],
+    lacivert: ["Navy blue", "Dunkelblau", "Bleu marine", "Azul marino", "Blu navy", "Donkerblauw", "Тёмно-синий", "كحلي"],
+    mavi: ["Blue", "Blau", "Bleu", "Azul", "Blu", "Blauw", "Синий", "أزرق"], "kırmızı": ["Red", "Rot", "Rouge", "Rojo", "Rosso", "Rood", "Красный", "أحمر"],
+    kahverengi: ["Brown", "Braun", "Marron", "Marrón", "Marrone", "Bruin", "Коричневый", "بني"], "yeşil": ["Green", "Grün", "Vert", "Verde", "Verde", "Groen", "Зелёный", "أخضر"],
+    bej: ["Beige", "Beige", "Beige", "Beige", "Beige", "Beige", "Бежевый", "بيج"], antrasit: ["Anthracite", "Anthrazit", "Anthracite", "Antracita", "Antracite", "Antraciet", "Антрацит", "فحمي"],
+  };
+  const COLOR_IDX = { en: 0, de: 1, fr: 2, es: 3, it: 4, nl: 5, ru: 6, ar: 7 };
+  const colorize = (v, l) => l === "tr" || !v ? v : v.split(" · ").map((p) => COLORS[p.toLocaleLowerCase("tr")]?.[COLOR_IDX[l] ?? 0] ?? p).join(" · ");
   const lang = (navigator.languages || [navigator.language || "en"]).map((l) => l.slice(0, 2).toLowerCase()).find((l) => T[l]) || "en";
   const t = T[lang];
   document.documentElement.lang = lang;
@@ -95,7 +106,7 @@
     const time = new Date(d.pickup.at).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
     $("pick").textContent = `${time} · ${d.pickup.name}`;
     $("drvRow").hidden = !d.driver; $("drv").textContent = d.driver || "";
-    $("vehRow").hidden = !d.vehicle; $("veh").textContent = d.vehicle || "";
+    $("vehRow").hidden = !d.vehicle; $("veh").textContent = colorize(d.vehicle, lang) || "";
     let status = t[d.stage] || "";
     if (d.pickup.lat != null && !pin) pin = L.marker([d.pickup.lat, d.pickup.lng], { icon: icon("📍") }).addTo(map);
     if (d.loc) {
