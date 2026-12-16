@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b5f73">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Fethiye Shuttle – Panel</title>
+<title>ShuttlePing – Panel</title>
 <script>
   // Kurulumda doldurulur. Boş bırakılırsa panel DEMO modunda (örnek verilerle) açılır.
   window.SHUTTLE_CONFIG = {
@@ -252,8 +252,8 @@
 </head>
 <body>
 <header class="top" id="top" hidden>
-  <div class="logo">FS</div>
-  <h1>Fethiye Shuttle</h1>
+  <div class="logo">SP</div>
+  <h1>ShuttlePing</h1>
   <span class="badge" id="demoBadge" hidden>DEMO</span>
   <nav id="topNav" aria-label="Menü">
     <button data-tab="list">Transferler</button>
@@ -755,8 +755,8 @@ function showLogin(error) {
   $("#top").hidden = true; $("#tabs").hidden = true;
   app.innerHTML = `
     <form class="card login" id="lf">
-      <div class="logo" style="margin-bottom:12px">FS</div>
-      <h2>Fethiye Shuttle</h2><p>Yönetim paneline giriş</p>
+      <div class="logo" style="margin-bottom:12px">SP</div>
+      <h2>ShuttlePing</h2><p>Yönetim paneline giriş</p>
       <label class="fl"><span>E-posta</span><input type="email" name="email" autocomplete="username" required></label>
       <div class="sp"></div>
       <label class="fl"><span>Şifre</span><input type="password" name="password" autocomplete="current-password" required></label>
@@ -1171,7 +1171,7 @@ async function renderNew() {
     <div class="card mic-box">
       <button class="mic" id="mic" aria-label="Sesli rezervasyon">🎤</button>
       <div class="mic-label" id="micLabel">Bas – Konuş</div>
-      <div class="mic-hint" id="micHint">Rezervasyonu söyleyin, form kendiliğinden dolsun.<br>Örn: "Yarın 9.30 Liberty Lykia'dan havalimanına, Ahmet Yılmaz, 2 kişi, hak ediş 1500, müşteri 2500, Mehmet alsın."</div>
+      <div class="mic-hint" id="micHint">Rezervasyonu söyleyin, form kendiliğinden dolsun.<br>Örn: "Yarın 8.30 Hotel Bomonti'den Liv Hospital Ulus'a, Oliver Bennett, 2 kişi, hak ediş 740, Emre alsın."</div>
       <div class="or"><textarea id="txt" rows="1" placeholder="…veya buraya yazın / yapıştırın"></textarea><button class="btn" id="txtBtn">Doldur</button></div>
       <div id="aiOut"></div>
     </div>
