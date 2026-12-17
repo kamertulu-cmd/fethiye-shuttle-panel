@@ -302,6 +302,9 @@ const balOf = (row) => ({ TRY: Number(row?.balance || 0), GBP: Number(row?.balan
 const sumBal = (list) => list.reduce((a, b) => { for (const c in b) a[c] = (a[c] || 0) + b[c]; return a; }, {});
 const fee = (r) => money(r.driver_fee, r.driver_fee_currency || "TRY");
 const agencyName = (r) => r.agency?.name || "Klinik";
+/** Ara duraklar (alış ile bırakış arasında, aynı araç sırayla) */
+const stopsOf = (r) => (Array.isArray(r.stops) ? r.stops.filter((x) => x && x.name) : []);
+const viaHtml = (r, arrow) => stopsOf(r).length ? `${arrow}<b style="color:var(--accent)" title="${esc(stopsOf(r).map((x) => x.name).join(" → "))}">🛑 ${stopsOf(r).length} durak</b>` : "";
 /** Müşteri fiyatı ve kâr (şoföre gösterilmez) */
 const priceText = (r) => {
   if (r.customer_price == null) return "";
@@ -912,7 +915,7 @@ async function renderList() {
       <div class="card res" data-id="${esc(r.id)}" tabindex="0">
         <div><div class="time">${time}</div><div class="no">#${r.no}</div></div>
         <div>
-          <div class="route">${esc(r.pickup_name)}<span class="arrow">→</span>${esc(r.dropoff_name)}</div>
+          <div class="route">${esc(r.pickup_name)}${viaHtml(r, '<span class="arrow">→</span>')}<span class="arrow">→</span>${esc(r.dropoff_name)}</div>
           <div class="meta">
             <span class="chip st-${r.status}">${STATUS[r.status]}</span>
             <span>👤 ${esc(r.customer_name)}${r.passenger_count ? ` · ${r.passenger_count} kişi` : ""}</span>
@@ -981,7 +984,7 @@ async function renderOps() {
             <tr class="row ${["taslak", "bekliyor"].includes(r.status) || flightBad(r) ? "attn" : ""}" data-id="${esc(r.id)}" tabindex="0">
               <td class="t">${localParts(r.pickup_at).time}<div class="muted" style="font-size:12px;font-weight:400">#${r.no}</div></td>
               <td>${ccOf(r, pasMap)}${esc(r.customer_name)}${r.passenger_count > 1 ? ` <span class="muted">· ${r.passenger_count}</span>` : ""}</td>
-              <td>${esc(r.pickup_name)} <span class="muted">→</span> ${esc(r.dropoff_name)}</td>
+              <td>${esc(r.pickup_name)} <span class="muted">→</span> ${viaHtml(r, "")}${stopsOf(r).length ? ' <span class="muted">→</span> ' : ""}${esc(r.dropoff_name)}</td>
               <td>${flightChip(r) || '<span class="muted">—</span>'}</td>
               <td>${r.driver?.full_name ? esc(r.driver.full_name) : `<b style="color:var(--warn)">${r.status === "bekliyor" ? "Havuzda" : "Şoför yok"}</b>`}</td>
               <td><span class="chip st-${r.status}">${STATUS[r.status]}</span></td>
@@ -1099,7 +1102,7 @@ async function renderBoard() {
     <div class="card bcard" data-id="${esc(r.id)}" tabindex="0" ${["taslak", "bekliyor", "atandi"].includes(r.status) ? 'data-drop="1"' : ""}>
       <div class="top"><b>${localParts(r.pickup_at).time}</b>${state.boardRange !== "today" ? `<span class="muted">${esc(dayTitle(localParts(r.pickup_at).date))}</span>` : ""}<span class="muted">#${r.no}</span><span style="margin-left:auto">${ccOf(r, pasMap)}</span></div>
       <div style="font-weight:600">${esc(r.customer_name)}${r.passenger_count > 1 ? ` · ${r.passenger_count} kişi` : ""}</div>
-      <div class="rt">${esc(r.pickup_name)} → ${esc(r.dropoff_name)}</div>
+      <div class="rt">${esc(r.pickup_name)} → ${stopsOf(r).length ? `🛑 ${stopsOf(r).length} durak → ` : ""}${esc(r.dropoff_name)}</div>
       ${flightChip(r) ? `<div>${flightChip(r)}</div>` : ""}
       <div>${r.driver?.full_name ? esc(r.driver.full_name) : `<span style="color:var(--warn)">${r.status === "bekliyor" ? "Havuzda" : "Şoför yok"}</span>`} <span class="muted">· ${fee(r)}</span></div>
     </div>`;
@@ -1161,7 +1164,8 @@ async function openReservation(r) {
     <dl class="kv">
       <dt>Alış saati</dt><dd>${esc(dayTitle(date))} · <b>${time}</b></dd>
       <dt>Alış</dt><dd><a href="${maps(r.pickup_name, r.pickup_lat, r.pickup_lng)}" target="_blank" rel="noopener">${esc(r.pickup_name)} ↗</a></dd>
-      <dt>Bırakış</dt><dd><a href="${maps(r.dropoff_name, r.dropoff_lat, r.dropoff_lng)}" target="_blank" rel="noopener">${esc(r.dropoff_name)} ↗</a></dd>
+      ${stopsOf(r).map((x, i) => `<dt>🛑 ${i + 1}. durak</dt><dd><a href="${maps(x.name, x.lat, x.lng)}" target="_blank" rel="noopener">${esc(x.name)} ↗</a>${x.who ? ` <small class="muted">· ${esc(x.who)}</small>` : ""}</dd>`).join("")}
+      <dt>${stopsOf(r).length ? "Son bırakış" : "Bırakış"}</dt><dd><a href="${maps(r.dropoff_name, r.dropoff_lat, r.dropoff_lng)}" target="_blank" rel="noopener">${esc(r.dropoff_name)} ↗</a></dd>
       ${r.customer_phone ? `<dt>Telefon</dt><dd><a href="tel:+${esc(r.customer_phone)}">${esc(prettyPhone(r.customer_phone))}</a> <small class="muted">(şoföre gitmez)</small></dd>` : ""}
       ${r.passenger_count ? `<dt>Kişi</dt><dd>${r.passenger_count}</dd>` : ""}
       ${pas ? `<dt>Yolcu kartı</dt><dd><a href="#" id="toPas">${flag(pas.nationality)} ${esc(pas.full_name)}</a> <small class="muted">· mesaj dili: ${LANGS[langOf(pas)]}</small></dd>` : ""}
@@ -1572,7 +1576,7 @@ async function openPassenger(p) {
     ${jobs.length ? jobs.map((r) => { const { date, time } = localParts(r.pickup_at); return `
       <div class="card res" data-id="${r.id}" tabindex="0" style="margin-bottom:8px">
         <div><div class="time">${time}</div><div class="no">${date.slice(8)}.${date.slice(5, 7)}</div></div>
-        <div><div class="route">${esc(r.pickup_name)}<span class="arrow">→</span>${esc(r.dropoff_name)}</div>
+        <div><div class="route">${esc(r.pickup_name)}${viaHtml(r, '<span class="arrow">→</span>')}<span class="arrow">→</span>${esc(r.dropoff_name)}</div>
           <div class="meta"><span class="chip st-${r.status}">${STATUS[r.status]}</span><span>🚐 ${esc(r.driver?.full_name || "—")}</span>${flightChip(r)}</div></div>
       </div>`; }).join("") : `<p class="muted">Henüz transfer yok.</p>`}
   `, (el, close) => {

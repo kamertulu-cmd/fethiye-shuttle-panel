@@ -106,6 +106,12 @@
   .sugg .hint { padding: 8px 10px; color: var(--muted); font-size: 13.5px; }
   .psel { font-size: 13px; color: var(--ok); font-weight: 600; }
   .psel.no { color: var(--muted); font-weight: 400; }
+  .stop { display: grid; gap: 6px; padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 0 10px 10px 0; }
+  .stop .hd { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 700; color: var(--accent); }
+  .stop .hd button { margin-left: auto; border: 0; background: none; color: var(--bad); cursor: pointer; font-size: 13.5px; }
+  .stop input { background: var(--card); }
+  .route-stops { font-size: 14px; color: var(--muted); margin: 2px 0 0; padding-left: 0; list-style: none; }
+  .route-stops li::before { content: "🛑 "; }
   .ret { border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 12px; }
   @media (max-width: 480px) { nav.tabs button { padding: 8px 10px; } .job { grid-template-columns: 54px 1fr; } }
 </style>
@@ -217,6 +223,8 @@ function demoApi() {
     mk({ status: "alindi", status_text: "Yolda (hasta araçta)", pickup_at: at(0, parts(new Date(Date.now() - 25 * 6e4).toISOString()).time), pickup_name: "Sabiha Gökçen Havalimanı (SAW)",
       dropoff_name: "Florence Nightingale Hastanesi", customer_name: "Daan de Vries", pax: 1, flight_no: "PC1170", note: "Tekerlekli sandalye",
       driver: { name: "Kaan Koca", phone: "905339557505", plate: "34 KK 507", vehicle: "Beyaz Ford Tourneo" }, price: 55, currency: "EUR" }),
+    mk({ status: "bekliyor", status_text: "Onaylandı · şoför ayarlanıyor", pickup_at: at(1, "07:10"), pickup_name: "İstanbul Havalimanı (IST)", dropoff_name: "Liv Hospital Ulus",
+      customer_name: "Grup: Weber ailesi", pax: 3, flight_no: "LH1300", stops: [{ name: "Hotel Bomonti", who: "valizler bırakılacak" }, { name: "Radisson Şişli", who: "Anna Weber iner" }] }),
     mk({ status: "atandi", status_text: "Şoför atandı", pickup_at: at(1, "08:30"), pickup_name: "Hotel Bomonti", dropoff_name: "Liv Hospital Ulus",
       customer_name: "Oliver Bennett", pax: 2, driver: { name: "Emre Şahin", phone: "905321112233", plate: "34 ABC 123", vehicle: "Siyah Mercedes Vito" }, price: 35, currency: "EUR" }),
     mk({ status: "bekliyor", status_text: "Onaylandı · şoför ayarlanıyor", pickup_at: at(1, "15:00"), pickup_name: "Liv Hospital Ulus", dropoff_name: "Hotel Bomonti",
@@ -231,7 +239,8 @@ function demoApi() {
     async list() { return rows.slice(); },
     async create(f) {
       const r = mk({ status: "taslak", status_text: "Onay bekliyor", pickup_at: new Date(`${f.date}T${f.time}:00+03:00`).toISOString(), pickup_name: f.pickup, dropoff_name: f.dropoff,
-        customer_name: f.customer_name, pax: Number(f.pax) || 1, flight_no: f.flight || null, note: f.note || null, can_withdraw: true });
+        customer_name: f.customer_name, pax: Number(f.pax) || 1, flight_no: f.flight || null, note: f.note || null, can_withdraw: true,
+        stops: (f.stops || []).map((x) => ({ name: x.name, who: x.who })) });
       rows.push(r); return { ok: true, no: r.no, id: r.id, track: r.track };
     },
     async places(q) {
@@ -334,7 +343,8 @@ async function renderList(quiet) {
           <div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="who">${esc(r.customer_name)}</span>${r.pax > 1 ? `<span class="muted">· ${r.pax} kişi</span>` : ""}
               <span class="chip st-${r.status}" style="margin-left:auto">${esc(r.status_text)}</span></div>
-            <div class="rt">${esc(r.pickup_name)} → ${esc(r.dropoff_name)}</div>
+            <div class="rt">${esc(r.pickup_name)} → ${(r.stops || []).length ? `<b style="color:var(--accent)">${r.stops.length} durak</b> → ` : ""}${esc(r.dropoff_name)}</div>
+            ${(r.stops || []).length ? `<ol class="route-stops">${r.stops.map((x, i) => `<li>${i + 1}. ${esc(x.name)}${x.who ? ` · <i>${esc(x.who)}</i>` : ""}</li>`).join("")}</ol>` : ""}
             <div class="meta">
               ${r.flight_no ? `<span>✈️ ${esc(r.flight_no)}${r.flight_eta && r.status !== "tamamlandi" ? ` · iniş ${parts(r.flight_eta).time}` : ""}</span>` : ""}
               ${r.note ? `<span>📝 ${esc(r.note)}</span>` : ""}
@@ -365,7 +375,7 @@ async function renderList(quiet) {
 async function share(r) {
   const url = new URL(r.track, location.href).href;
   const p = parts(r.pickup_at);
-  const text = `${r.customer_name}, transferiniz: ${dayTitle(p.date)} ${p.time} · ${r.pickup_name} → ${r.dropoff_name}. Aracınızı buradan izleyebilirsiniz / Track your car: ${url}`;
+  const text = `${r.customer_name}, transferiniz: ${dayTitle(p.date)} ${p.time} · ${[r.pickup_name, ...(r.stops || []).map((x) => x.name), r.dropoff_name].join(" → ")}. Aracınızı buradan izleyebilirsiniz / Track your car: ${url}`;
   if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* vazgeçti */ } }
   try { await navigator.clipboard.writeText(text); toast("Takip mesajı kopyalandı, hastaya WhatsApp'tan gönderin"); }
   catch { sheet(`<b>Hastaya gönderin</b><textarea readonly rows="4" style="margin-top:8px">${esc(text)}</textarea>`); }
@@ -391,7 +401,10 @@ function renderNew() {
       </div>
       ${fields("", true)}
       ${placeField("pickup", "Alış yeri", "Havalimanı, otel, hastane… (en az 2 harf yazın)")}
-      ${placeField("dropoff", "Bırakış yeri", "Hastane / klinik / otel")}
+      <div id="stops" style="display:grid;gap:10px"></div>
+      <button type="button" class="btn" id="addStop" style="justify-self:start">🛑 ＋ Ara durak ekle</button>
+      <small class="muted" style="margin-top:-6px">Aynı araç sırayla gider. Örn. havalimanı → otel (valiz) → klinik ya da grup yolcuları farklı otellere.</small>
+      ${placeField("dropoff", "Son bırakış yeri", "Hastane / klinik / otel")}
       <div class="row2">
         <label class="fl"><span>Kişi sayısı</span><input name="pax" type="number" min="1" max="50" value="1"></label>
         <label class="fl"><span>Uçuş kodu</span><input name="flight" maxlength="10" placeholder="TK1980"></label>
@@ -408,6 +421,21 @@ function renderNew() {
     </form>`;
   const f = $("#nf");
   setupPlace(f, "pickup"); setupPlace(f, "dropoff");
+  let stopSeq = 0;
+  const renumber = () => $("#stops").querySelectorAll(".stop").forEach((el, i) => (el.querySelector(".hd span").textContent = `${i + 1}. ara durak`));
+  $("#addStop").onclick = () => {
+    if ($("#stops").children.length >= 10) return toast("En çok 10 ara durak");
+    const k = "stop" + (++stopSeq);
+    const el = document.createElement("div");
+    el.className = "stop"; el.dataset.key = k;
+    el.innerHTML = `<div class="hd"><span></span><button type="button">✕ Kaldır</button></div>
+      ${placeField(k, "Durak yeri", "Otel, klinik…")}
+      <input name="${k}_who" maxlength="80" placeholder="Not: kim iner/biner, ne yapılacak (örn. Mia iner, valiz bırakılacak)">`;
+    $("#stops").appendChild(el);
+    setupPlace(f, k); renumber();
+    el.querySelector(".hd button").onclick = () => { el.remove(); renumber(); };
+    el.querySelector(`[name=${k}]`).focus();
+  };
   $("#retOn").onchange = (e) => { $("#ret").hidden = !e.target.checked; f.r_date.required = f.r_time.required = e.target.checked; if (e.target.checked && !f.r_date.value) f.r_date.value = f.date.value; };
   f.customer_name.focus();
   f.onsubmit = async (e) => {
@@ -416,8 +444,12 @@ function renderNew() {
     const v = Object.fromEntries(new FormData(f));
     const base = { customer_name: v.customer_name, phone: v.phone, nationality: v.nationality, pax: v.pax, note: v.note };
     const pp = pickOfBox(f, "pickup"), dp = pickOfBox(f, "dropoff");
-    const go1 = { ...base, date: v.date, time: v.time, pickup: v.pickup.trim(), dropoff: v.dropoff.trim(), flight: v.flight, pickup_pick: pp, dropoff_pick: dp };
-    const back = $("#retOn").checked ? { ...base, date: v.r_date, time: v.r_time, pickup: v.dropoff.trim(), dropoff: v.pickup.trim(), flight: v.r_flight, pickup_pick: dp, dropoff_pick: pp } : null;
+    const stops = [...$("#stops").querySelectorAll(".stop")].map((el) => {
+      const k = el.dataset.key;
+      return { name: f.elements[k].value.trim(), who: f.elements[k + "_who"].value.trim() || null, pick: pickOfBox(f, k) };
+    }).filter((x) => x.name);
+    const go1 = { ...base, date: v.date, time: v.time, pickup: v.pickup.trim(), dropoff: v.dropoff.trim(), flight: v.flight, pickup_pick: pp, dropoff_pick: dp, stops };
+    const back = $("#retOn").checked ? { ...base, date: v.r_date, time: v.r_time, pickup: v.dropoff.trim(), dropoff: v.pickup.trim(), flight: v.r_flight, pickup_pick: dp, dropoff_pick: pp, stops: stops.slice().reverse() } : null;
     if (back && `${back.date}T${back.time}` <= `${go1.date}T${go1.time}`) return ($("#err").textContent = "Dönüş saati gidişten sonra olmalı");
     const btn = $("#send"); btn.disabled = true; btn.textContent = "Gönderiliyor…";
     try {
@@ -501,7 +533,7 @@ async function renderLedger() {
     <div class="card" style="overflow-x:auto">${d.rows.length ? `<table class="t"><thead><tr><th>Tarih</th><th>Hasta</th><th>Güzergâh</th><th class="n">Tutar</th></tr></thead><tbody>
       ${d.rows.map((r) => { const p = parts(r.pickup_at); return `<tr><td>${p.date.slice(8)}.${p.date.slice(5, 7)} ${p.time}<br><small class="muted">#${r.no}</small></td>
         <td>${esc(r.customer_name)}${r.passenger_count > 1 ? ` <small class="muted">· ${r.passenger_count}</small>` : ""}</td>
-        <td>${esc(r.pickup_name)} → ${esc(r.dropoff_name)}</td><td class="n">${r.price != null ? money(r.price, r.currency) : '<span class="muted">—</span>'}</td></tr>`; }).join("")}
+        <td>${esc([r.pickup_name, ...(r.stops || []).map((x) => x.name), r.dropoff_name].join(" → "))}</td><td class="n">${r.price != null ? money(r.price, r.currency) : '<span class="muted">—</span>'}</td></tr>`; }).join("")}
       </tbody></table>` : `<p class="empty">Bu ay tamamlanan transfer yok.</p>`}</div>`;
   app.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { ledgerMonth = b.dataset.m; renderLedger(); }));
   $("#csv").onclick = () => {
