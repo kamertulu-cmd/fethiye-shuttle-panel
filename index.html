@@ -191,6 +191,9 @@
   @keyframes flash { 0% { background: var(--ok-soft); } 100% { background: var(--bg); } }
   .place { position: relative; }
   .place .sel { font-size: 12px; font-weight: 500; color: var(--ok); margin-top: 2px; }
+  .stop { display: grid; gap: 6px; padding: 10px 12px; margin-bottom: 10px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: 0 10px 10px 0; }
+  .stop .hd { display: flex; align-items: center; font-size: 13.5px; font-weight: 700; color: var(--accent); }
+  .stop .hd button { margin-left: auto; border: 0; background: none; color: var(--bad); cursor: pointer; font-size: 13.5px; }
   .sugg { position: absolute; top: 100%; left: 0; right: 0; z-index: 4; margin-top: 4px; padding: 4px; }
   .sugg button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
   .sugg button:hover, .sugg button:focus { background: var(--accent-soft); }
@@ -625,9 +628,11 @@ function demoApi() {
       if (r.status === "alindi") h.push({ at: new Date().toISOString(), actor_name: "Mehmet Kaya", role: "sofor", action: "sofor_sesli_mesaj", detail: "Yolcu bagajı fazla, 10 dakika gecikebiliriz" });
       return h;
     },
-    async distance(from, to) {
-      const R = 6371, rad = Math.PI / 180, dLat = (to.lat - from.lat) * rad, dLng = (to.lng - from.lng) * rad;
-      const km = Math.round(2 * R * Math.asin(Math.sqrt(Math.sin(dLat / 2) ** 2 + Math.cos(from.lat * rad) * Math.cos(to.lat * rad) * Math.sin(dLng / 2) ** 2)) * 1.3 * 10) / 10;
+    async distance(from0, to0, via = []) {
+      const pts = [from0, ...via, to0];
+      const leg = (from, to) => { const R = 6371, rad = Math.PI / 180, dLat = (to.lat - from.lat) * rad, dLng = (to.lng - from.lng) * rad;
+        return 2 * R * Math.asin(Math.sqrt(Math.sin(dLat / 2) ** 2 + Math.cos(from.lat * rad) * Math.cos(to.lat * rad) * Math.sin(dLng / 2) ** 2)) * 1.3; };
+      const km = Math.round(pts.slice(1).reduce((t, p, i) => t + leg(pts[i], p), 0) * 10) / 10;
       const fee = demoCompany.fee_mode === "km" ? Math.max(demoCompany.km_min_fee || 0, Math.round(km * (demoCompany.km_rate || 0))) : null;
       return { km, min: Math.round(km / 40 * 60), source: "tahmin", fee, fee_currency: demoCompany.fee_currency, fee_mode: demoCompany.fee_mode };
     },
@@ -763,7 +768,7 @@ async function realApi() {
       return must(await sb.from("reservations").select("*, driver:drivers!reservations_driver_id_fkey(id, full_name, phone)").eq("passenger_id", id).order("pickup_at", { ascending: false }).limit(100));
     },
     async history(resId) { return must(await sb.from("activity_log").select("*").eq("reservation_id", resId).order("at")); },
-    async distance(from, to) { return fn({ action: "distance", from, to }); },
+    async distance(from, to, via) { return fn({ action: "distance", from, to, via: via || [] }); },
     async changePassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw new Error(error.message); },
     async voice(blob) { const f = new FormData(); f.append("audio", blob, "ses." + (blob.type.includes("mp4") ? "m4a" : "webm")); return fn(f, true); },
     async parseText(text) { return fn({ action: "parse_text", text }); },
@@ -1274,6 +1279,8 @@ async function renderNew() {
         <label class="fl req"><span>Alış saati</span><input type="time" name="time" required></label>
       </div>
       ${placeField("pickup", "Alış yeri")}
+      <div id="stopsBox"></div>
+      <button type="button" class="btn" id="addStop" style="margin:-2px 0 12px">🛑 ＋ Ara durak ekle</button>
       ${placeField("dropoff", "Bırakış yeri")}
       <div class="km-box" id="kmBox" hidden></div>
       <div class="pas-pick" id="pasPick">
@@ -1316,6 +1323,7 @@ async function renderNew() {
     </form>`;
   const form = $("#nf");
   setupPlace(form, "pickup"); setupPlace(form, "dropoff");
+  setupStops(form);
   if (feeMode === "km" && co?.fee_currency) form.elements.driver_fee_currency.value = co.fee_currency;
   setupPassengerPick(form);
   if (state.prefillPassenger) { choosePassenger(form, state.prefillPassenger); state.prefillPassenger = null; }
@@ -1334,6 +1342,35 @@ function placeField(key, label) {
     <label class="fl req"><span>${label}</span><input name="${key}_q" placeholder="Otel, mevki veya havalimanı" required></label>
     <div class="sel" hidden></div><div class="card sugg" hidden></div></div>`;
 }
+/** Ara duraklar: aynı araç sırayla gider (havalimanı → otel → klinik, grup → farklı oteller) */
+function setupStops(form) {
+  const box = $("#stopsBox", form); let seq = 0;
+  const renumber = () => box.querySelectorAll(".stop").forEach((el, i) => (el.querySelector(".hd span").textContent = `🛑 ${i + 1}. ara durak`));
+  $("#addStop", form).onclick = () => {
+    if (box.children.length >= 10) return toast("En çok 10 ara durak");
+    const k = "stop" + (++seq);
+    const el = document.createElement("div");
+    el.className = "stop"; el.dataset.key = k;
+    el.innerHTML = `<div class="hd"><span></span><button type="button">✕ Kaldır</button></div>
+      ${placeField(k, "Durak yeri")}
+      <input name="${k}_who" maxlength="80" placeholder="Not: kim iner/biner, ne yapılacak (örn. Anna iner, valiz bırakılacak)">`;
+    box.appendChild(el);
+    setupPlace(form, k); renumber();
+    el.querySelector(".hd button").onclick = () => { el.remove(); renumber(); updateDistance(form); };
+    el.querySelector("input").focus();
+    updateDistance(form);
+  };
+}
+/** Formdaki ara duraklar (sırayla) */
+function stopsFromForm(form) {
+  const isUuid = (s) => /^[0-9a-f-]{36}$/i.test(s || "");
+  return [...form.querySelectorAll("#stopsBox .stop")].map((el) => {
+    const k = el.dataset.key, pl = el.querySelector(`[data-place="${k}"]`), typed = form.elements[k + "_q"].value.trim();
+    const v = pl._val && pl._val.name === typed ? pl._val : { name: typed, lat: null, lng: null, id: null };
+    return { name: v.name, lat: v.lat ?? null, lng: v.lng ?? null, place_id: isUuid(v.id) ? v.id : null, who: form.elements[k + "_who"].value.trim() || null };
+  }).filter((x) => x.name);
+}
+
 function setupPlace(form, key) {
   const box = form.querySelector(`[data-place="${key}"]`);
   const input = box.querySelector("input"), sugg = box.querySelector(".sugg"), sel = box.querySelector(".sel");
@@ -1374,12 +1411,14 @@ async function updateDistance(form) {
   if (!form || !["nf", "qf"].includes(form.id)) return;
   const a = form.querySelector('[data-place="pickup"]')._val, b = form.querySelector('[data-place="dropoff"]')._val, box = form.querySelector(".km-box");
   form._dist = null;
-  if (a?.lat == null || b?.lat == null) { box.hidden = true; return; }
+  const via = form.querySelector("#stopsBox") ? stopsFromForm(form) : [];
+  const stopsBoxes = form.querySelectorAll("#stopsBox .stop").length;
+  if (a?.lat == null || b?.lat == null || via.length < stopsBoxes || via.some((x) => x.lat == null)) { box.hidden = true; return; }
   box.hidden = false; box.textContent = "🛣️ Mesafe hesaplanıyor…";
   try {
-    const d = await api.distance({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng });
+    const d = await api.distance({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng }, via.map((x) => ({ lat: x.lat, lng: x.lng })));
     form._dist = d;
-    box.innerHTML = `🛣️ Karayolu: <b>${d.km.toLocaleString("tr-TR")} km</b> · ~${d.min} dk${d.source === "tahmin" ? " (tahmini)" : ""}${d.fee != null ? ` · önerilen hak ediş <b>${money(d.fee, d.fee_currency)}</b>` : ""}`;
+    box.innerHTML = (via.length ? `🛑 ${via.length} durak dahil · ` : "") + `🛣️ Karayolu: <b>${d.km.toLocaleString("tr-TR")} km</b> · ~${d.min} dk${d.source === "tahmin" ? " (tahmini)" : ""}${d.fee != null ? ` · önerilen hak ediş <b>${money(d.fee, d.fee_currency)}</b>` : ""}`;
     if (d.fee != null) { const el = form.elements.driver_fee; el.value = d.fee; el.classList.remove("filled"); void el.offsetWidth; el.classList.add("filled"); }
   } catch (e) { box.textContent = "Mesafe hesaplanamadı: " + e.message; }
 }
@@ -1497,6 +1536,8 @@ async function save(form) {
     customer_currency: v.customer_currency || "TRY",
   };
   if (form._dist) Object.assign(row, { distance_km: form._dist.km, duration_min: form._dist.min, distance_source: form._dist.source });
+  const stops = stopsFromForm(form);
+  if (stops.length) row.stops = stops;
   const btn = $("#save"); btn.disabled = true; btn.textContent = "Gönderiliyor…";
   try {
     // Yolcu kartı: seçildiyse bağla; yeni yazıldıysa formdaki uyrukla kart açılır
@@ -1514,7 +1555,8 @@ async function save(form) {
       const back = { ...row, return_of: out.id, pickup_at: retAt,
         pickup_place_id: row.dropoff_place_id, pickup_name: row.dropoff_name, pickup_lat: row.dropoff_lat, pickup_lng: row.dropoff_lng,
         dropoff_place_id: row.pickup_place_id, dropoff_name: row.pickup_name, dropoff_lat: row.pickup_lat, dropoff_lng: row.pickup_lng,
-        flight_no: v.ret_flight ? v.ret_flight.toUpperCase().replace(/\s+/g, "") : null };
+        flight_no: v.ret_flight ? v.ret_flight.toUpperCase().replace(/\s+/g, "") : null,
+        ...(stops.length ? { stops: stops.slice().reverse() } : {}) };
       try {
         const o2 = await api.create(back, true);
         w.push(...(o2.warnings || []));
