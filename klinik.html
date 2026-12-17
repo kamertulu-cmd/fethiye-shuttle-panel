@@ -98,6 +98,14 @@
   .sheet { background: var(--card); width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 90vh; overflow: auto; }
   @media (min-width: 700px) { .sheet-bg { align-items: center; } .sheet { border-radius: 18px; } }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-size: 14.5px; z-index: 30; max-width: 92vw; }
+  .place { position: relative; }
+  .sugg { position: absolute; top: 100%; left: 0; right: 0; z-index: 6; margin-top: 4px; padding: 4px; max-height: 300px; overflow: auto; }
+  .sugg button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 10px; border-radius: 8px; cursor: pointer; font-size: 15px; color: var(--ink); }
+  .sugg button:hover, .sugg button:focus { background: var(--accent-soft); }
+  .sugg small { color: var(--muted); margin-left: 4px; }
+  .sugg .hint { padding: 8px 10px; color: var(--muted); font-size: 13.5px; }
+  .psel { font-size: 13px; color: var(--ok); font-weight: 600; }
+  .psel.no { color: var(--muted); font-weight: 400; }
   .ret { border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 12px; }
   @media (max-width: 480px) { nav.tabs button { padding: 8px 10px; } .job { grid-template-columns: 54px 1fr; } }
 </style>
@@ -190,6 +198,7 @@ async function realApi() {
     me: () => fn({ action: "me" }),
     list: (from, to) => fn({ action: "list", from, to }).then((x) => x.rows),
     create: (f) => fn({ action: "create", ...f }),
+    places: (query) => fn({ action: "places", query }).then((x) => x.results),
     withdraw: (id) => fn({ action: "withdraw", id }),
     ledger: (month) => fn({ action: "ledger", month }),
   };
@@ -224,6 +233,14 @@ function demoApi() {
       const r = mk({ status: "taslak", status_text: "Onay bekliyor", pickup_at: new Date(`${f.date}T${f.time}:00+03:00`).toISOString(), pickup_name: f.pickup, dropoff_name: f.dropoff,
         customer_name: f.customer_name, pax: Number(f.pax) || 1, flight_no: f.flight || null, note: f.note || null, can_withdraw: true });
       rows.push(r); return { ok: true, no: r.no, id: r.id, track: r.track };
+    },
+    async places(q) {
+      const all = [{ id: "p1", name: "Sabiha Gökçen Havalimanı (SAW)", area: "Pendik", lat: 40.898, lng: 29.309 }, { id: "p2", name: "İstanbul Havalimanı (IST)", area: "Arnavutköy", lat: 41.262, lng: 28.742 },
+        { id: "p3", name: "Hotel Bomonti", area: "Şişli", lat: 41.059, lng: 28.981 }, { id: "p4", name: "Liv Hospital Ulus", area: "Beşiktaş", lat: 41.069, lng: 29.031 },
+        { id: "p5", name: "Florence Nightingale Hastanesi", area: "Şişli", lat: 41.057, lng: 28.987 }];
+      const n = q.toLocaleLowerCase("tr");
+      const hit = all.filter((p) => p.name.toLocaleLowerCase("tr").includes(n)).map((p) => ({ ...p, source: "liste" }));
+      return hit.length ? hit : q.length >= 4 ? [{ id: null, name: q.replace(/^./, (c) => c.toLocaleUpperCase("tr")) + " (Google)", area: "İstanbul", lat: 41.03, lng: 28.98, source: "google" }] : [];
     },
     async withdraw(id) { const r = rows.find((x) => x.id === id); Object.assign(r, { status: "iptal", status_text: "İptal", can_withdraw: false, track: null }); },
     async ledger(month) {
@@ -373,8 +390,8 @@ function renderNew() {
           ${Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr")).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join("")}</select></label>
       </div>
       ${fields("", true)}
-      <label class="fl req"><span>Alış yeri</span><input name="pickup" required maxlength="120" placeholder="Sabiha Gökçen Havalimanı, otel adı…"></label>
-      <label class="fl req"><span>Bırakış yeri</span><input name="dropoff" required maxlength="120" placeholder="Hastane / klinik / otel"></label>
+      ${placeField("pickup", "Alış yeri", "Havalimanı, otel, hastane… (en az 2 harf yazın)")}
+      ${placeField("dropoff", "Bırakış yeri", "Hastane / klinik / otel")}
       <div class="row2">
         <label class="fl"><span>Kişi sayısı</span><input name="pax" type="number" min="1" max="50" value="1"></label>
         <label class="fl"><span>Uçuş kodu</span><input name="flight" maxlength="10" placeholder="TK1980"></label>
@@ -390,6 +407,7 @@ function renderNew() {
       <button class="btn primary block" id="send">Talebi gönder</button>
     </form>`;
   const f = $("#nf");
+  setupPlace(f, "pickup"); setupPlace(f, "dropoff");
   $("#retOn").onchange = (e) => { $("#ret").hidden = !e.target.checked; f.r_date.required = f.r_time.required = e.target.checked; if (e.target.checked && !f.r_date.value) f.r_date.value = f.date.value; };
   f.customer_name.focus();
   f.onsubmit = async (e) => {
@@ -397,8 +415,9 @@ function renderNew() {
     $("#err").textContent = "";
     const v = Object.fromEntries(new FormData(f));
     const base = { customer_name: v.customer_name, phone: v.phone, nationality: v.nationality, pax: v.pax, note: v.note };
-    const go1 = { ...base, date: v.date, time: v.time, pickup: v.pickup, dropoff: v.dropoff, flight: v.flight };
-    const back = $("#retOn").checked ? { ...base, date: v.r_date, time: v.r_time, pickup: v.dropoff, dropoff: v.pickup, flight: v.r_flight } : null;
+    const pp = pickOfBox(f, "pickup"), dp = pickOfBox(f, "dropoff");
+    const go1 = { ...base, date: v.date, time: v.time, pickup: v.pickup.trim(), dropoff: v.dropoff.trim(), flight: v.flight, pickup_pick: pp, dropoff_pick: dp };
+    const back = $("#retOn").checked ? { ...base, date: v.r_date, time: v.r_time, pickup: v.dropoff.trim(), dropoff: v.pickup.trim(), flight: v.r_flight, pickup_pick: dp, dropoff_pick: pp } : null;
     if (back && `${back.date}T${back.time}` <= `${go1.date}T${go1.time}`) return ($("#err").textContent = "Dönüş saati gidişten sonra olmalı");
     const btn = $("#send"); btn.disabled = true; btn.textContent = "Gönderiliyor…";
     try {
@@ -415,6 +434,50 @@ function renderNew() {
     } catch (err) { $("#err").textContent = err.message; }
     btn.disabled = false; btn.textContent = "Talebi gönder";
   };
+}
+
+// ── Yer seçimi: yazdıkça öneri (kendi listemiz + Google); seçilen yer konumuyla gider ──
+function placeField(key, label, ph) {
+  return `<div class="place" data-place="${key}">
+    <label class="fl req"><span>${label}</span><input name="${key}" required maxlength="120" autocomplete="off" placeholder="${esc(ph)}"></label>
+    <div class="psel" hidden></div><div class="card sugg" hidden></div></div>`;
+}
+function setupPlace(form, key) {
+  const box = form.querySelector(`[data-place="${key}"]`);
+  const input = box.querySelector("input"), sugg = box.querySelector(".sugg"), sel = box.querySelector(".psel");
+  let timer, seq = 0;
+  const choose = (p) => {
+    box._val = p; input.value = p.name; sugg.hidden = true;
+    sel.hidden = false; sel.className = "psel"; sel.textContent = "✓ Konum haritada bulundu" + (p.area ? ` · ${p.area}` : "");
+  };
+  input.oninput = () => {
+    box._val = null; sel.hidden = true;
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { sugg.hidden = true; return; }
+    sugg.innerHTML = `<div class="hint">Aranıyor…</div>`; sugg.hidden = false;
+    const my = ++seq;
+    timer = setTimeout(async () => {
+      let list = [];
+      try { list = await api.places(q); } catch { list = []; }
+      if (my !== seq) return;
+      sugg.innerHTML = list.length
+        ? list.map((p, i) => `<button type="button" data-i="${i}">📍 ${esc(p.name)}<small>${esc(p.area || "")}${p.source === "google" ? " · Google" : ""}</small></button>`).join("")
+          + `<div class="hint">Listede yoksa yazdığınız gibi bırakın, firma kontrol eder.</div>`
+        : `<div class="hint">Öneri bulunamadı. Yazdığınız gibi gönderilir, firma kontrol eder.</div>`;
+      sugg.querySelectorAll("button").forEach((b) => (b.onmousedown = (e) => { e.preventDefault(); choose(list[+b.dataset.i]); }));
+    }, 300);
+  };
+  input.onblur = () => setTimeout(() => {
+    sugg.hidden = true;
+    if (!box._val && input.value.trim().length >= 2) { sel.hidden = false; sel.className = "psel no"; sel.textContent = "Listeden seçilmedi: yazılan adla aranacak"; }
+  }, 150);
+  input.onkeydown = (e) => { if (e.key === "Enter" && !sugg.hidden) { const b = sugg.querySelector("button"); if (b) { e.preventDefault(); b.dispatchEvent(new MouseEvent("mousedown")); } } };
+}
+/** Seçilen yer, kutudaki ad değişmediyse */
+function pickOfBox(form, key) {
+  const box = form.querySelector(`[data-place="${key}"]`), v = box._val;
+  return v && v.name === box.querySelector("input").value.trim() ? { id: v.id ?? null, lat: v.lat, lng: v.lng } : null;
 }
 
 // ── Cari ──
