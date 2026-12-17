@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b5f73">
 <meta name="robots" content="noindex">
-<title>Fethiye Shuttle – Sistem Yönetimi</title>
+<title>ShuttlePing – Sistem Yönetimi</title>
 <script>
   // Kurulumda doldurulur (panelle aynı değerler). Boşsa sayfa örnek verilerle (DEMO) açılır.
   window.SHUTTLE_CONFIG = {
-    supabaseUrl: "https://zmdomdgpismfydtlmhyh.supabase.co",
-    supabaseAnonKey: "sb_publishable_vuj8miosH4AKN5jjyCiGLA_T6NHVUSZ", // tarayıcıya açık (public) anahtar; veriyi RLS korur
+    supabaseUrl: "https://zmdomdgpismfydtlmhyh.supabase.co",      // https://xxxx.supabase.co
+    supabaseAnonKey: "sb_publishable_vuj8miosH4AKN5jjyCiGLA_T6NHVUSZ",  // Supabase → Project Settings → API → anon public key
   };
 </script>
 <style>
@@ -101,8 +101,8 @@
 </head>
 <body>
 <header class="top" id="top" hidden>
-  <div class="logo">FS</div>
-  <div><h1>Sistem Yönetimi</h1><div class="sub" id="who"></div></div>
+  <div class="logo">SP</div>
+  <div><h1>ShuttlePing · Sistem Yönetimi</h1><div class="sub" id="who"></div></div>
   <span class="badge" id="demoBadge" hidden>DEMO</span>
   <div class="grow"></div>
   <div class="tabs" id="tabs">
@@ -120,6 +120,13 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const nf = (n, d = 0) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: d, minimumFractionDigits: d }).format(Number(n || 0));
 const TL = (n) => nf(n) + " TL";
 const USD = (n) => "$" + nf(n, Number(n) % 1 ? 2 : 0);
+const SYM = { EUR: "€", USD: "$", GBP: "£", TRY: "₺" };
+const M = (n, cur = "EUR") => (SYM[cur] || cur + " ") + nf(n, Number(n) % 1 ? 2 : 0);
+/** Para birimlerine göre toplam: {EUR: 1500, USD: 20} → "€1.500 + $20" */
+const sumCur = (pairs) => { const t = {}; for (const [n, c] of pairs) if (n) t[c] = (t[c] || 0) + Number(n); return Object.entries(t).map(([c, n]) => M(n, c)).join(" + ") || M(0); };
+const toTL = (pairs, rates) => pairs.reduce((a, [n, c]) => a + Number(n || 0) * (rates?.[c] ?? NaN), 0);
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+const day = (d) => d ? new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(String(d).slice(0, 10) + "T12:00:00Z")) : "—";
 const AY = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const monthName = (m) => { const [y, mo] = String(m).slice(0, 7).split("-"); return `${AY[+mo - 1]} ${y}`; };
 const ago = (d) => {
@@ -150,45 +157,61 @@ const PANEL_URL = new URL("./", location.href).href;
 function demoApi() {
   const m0 = new Date().toISOString().slice(0, 7) + "-01";
   const prev = (k) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - k); return d.toISOString().slice(0, 7) + "-01"; };
+  const rates = { EUR: 48.9, USD: 42.1, GBP: 56.2, TRY: 1 };
   const firms = [
-    { id: "c1", name: "İnan Turizm", active: true, fee_usd: 1, note: null, created_at: "2026-11-26", owner: "İnan Özüdoğru", owner_phone: "905466797836", admins: 2, drivers: 4, last_activity: new Date(Date.now() - 36e5).toISOString(), open_jobs: 5 },
-    { id: "c2", name: "Göcek Transfer", active: true, fee_usd: 1, note: "Deneme ayı", created_at: "2026-11-28", owner: "Selin Aydın", owner_phone: "905321112233", admins: 1, drivers: 2, last_activity: null, open_jobs: 0 },
+    { id: "c1", name: "İnan Turizm", active: true, note: null, created_at: prev(1), owner: "İnan Özüdoğru", owner_phone: "905466797836", admins: 2, drivers: 4, clinics: 0,
+      last_activity: new Date(Date.now() - 36e5).toISOString(), open_jobs: 5, setup_fee: 1500, fee_per_transfer: 2, currency: "EUR", setup_paid_at: prev(1), setup_paid_try: 72000, sold_by: "Kamer" },
+    { id: "c2", name: "Medi Transfer İstanbul", active: true, note: "Kaan'ın müşterisi", created_at: m0, owner: "Selin Aydın", owner_phone: "905321112233", admins: 1, drivers: 6, clinics: 3,
+      last_activity: null, open_jobs: 0, setup_fee: 1500, fee_per_transfer: 2, currency: "EUR", setup_paid_at: null, sold_by: "Kaan" },
   ];
-  const usage = [
-    { company_id: "c1", name: "İnan Turizm", month: m0, transfers: 38, usd: 38, paid: false },
-    { company_id: "c2", name: "Göcek Transfer", month: m0, transfers: 0, usd: 0, paid: false },
-    { company_id: "c1", name: "İnan Turizm", month: prev(1), transfers: 0, usd: 0, paid: false },
-    { company_id: "c2", name: "Göcek Transfer", month: prev(1), transfers: 0, usd: 0, paid: false },
+  const bill = [
+    { company_id: "c1", month: m0, transfers: 38, fee: 2, amount: 76, currency: "EUR", paid: false },
+    { company_id: "c1", month: prev(1), transfers: 112, fee: 2, amount: 224, currency: "EUR", paid: true, paid_at: m0, paid_try: 10950, invoice_no: "SP2026-001" },
+    { company_id: "c2", month: m0, transfers: 9, fee: 2, amount: 18, currency: "EUR", paid: false },
   ];
+  const summary = (f) => {
+    const mine = bill.filter((u) => u.company_id === f.id), cur = mine.find((u) => u.month === m0), past = mine.filter((u) => u.month !== m0);
+    const unpaid = past.filter((u) => !u.paid && u.amount > 0), setupDue = f.setup_paid_at ? 0 : f.setup_fee;
+    const tDue = unpaid.reduce((a, u) => a + u.amount, 0);
+    return { ...f, this_month: { transfers: cur?.transfers ?? 0, amount: cur?.amount ?? 0 }, billed_transfers: mine.reduce((a, u) => a + u.transfers, 0),
+      done_all: mine.reduce((a, u) => a + u.transfers, 0), paid_total: (f.setup_paid_at ? f.setup_fee : 0) + past.filter((u) => u.paid).reduce((a, u) => a + u.amount, 0),
+      due: { setup: setupDue, transfers: tDue, months: unpaid.length, total: setupDue + tDue } };
+  };
   return {
     async me() { return { name: "Kamer (demo)" }; },
-    async overview() {
-      return { usd_rate: 42.1, month: m0, companies: firms.map((f) => {
-        const u = usage.find((x) => x.company_id === f.id && x.month === m0);
-        return { ...f, this_month: { transfers: u.transfers, usd: u.usd }, unpaid: { months: 0, usd: 0 } };
-      }) };
-    },
-    async usage() { return { usd_rate: 42.1, rows: usage }; },
+    async overview() { return { rates, month: m0, companies: firms.map(summary) }; },
+    async usage() { return { rates, rows: bill.map((u) => ({ ...u, name: firms.find((f) => f.id === u.company_id).name })) }; },
     async company(id) {
       const c = firms.find((f) => f.id === id);
       return { company: c, admins: [{ id: "a1", full_name: c.owner, phone: c.owner_phone, is_owner: true, email: "ornek@firma.com", has_login: true }],
-        drivers: [{ full_name: "Mehmet Kaya", phone: "905330000001", active: true, in_pool: true, jobs: 12 }], stats: { total: 40, done: 38, open: c.open_jobs } };
+        drivers: [{ full_name: "Mehmet Kaya", phone: "905330000001", active: true, in_pool: true, jobs: 12 }], stats: { total: 40, done: 38, open: c.open_jobs },
+        bill: bill.filter((u) => u.company_id === id) };
     },
-    async open_account(b) { firms.push({ id: "c" + (firms.length + 1), name: b.company, active: true, fee_usd: Number(b.fee_usd || 1), owner: b.full_name, owner_phone: b.phone, admins: 1, drivers: 0, created_at: new Date().toISOString(), open_jobs: 0 });
-      usage.push({ company_id: "c" + firms.length, name: b.company, month: m0, transfers: 0, usd: 0, paid: false });
-      return { ok: true, email: b.email, password: "Demo7kPq2xRt" }; },
+    async open_account(b) {
+      const id = "c" + (firms.length + 1);
+      firms.push({ id, name: b.company, active: true, owner: b.full_name, owner_phone: b.phone, admins: 1, drivers: 0, clinics: 0, created_at: new Date().toISOString(), open_jobs: 0,
+        setup_fee: Number(b.setup_fee || 0), fee_per_transfer: Number(b.fee_per_transfer || 0), currency: b.currency || "EUR", setup_paid_at: null, sold_by: b.sold_by || null });
+      bill.push({ company_id: id, month: m0, transfers: 0, fee: Number(b.fee_per_transfer || 0), amount: 0, currency: b.currency || "EUR", paid: false });
+      return { ok: true, email: b.email, password: "Demo7kPq2xRt" };
+    },
     async add_admin(b) { return { ok: true, email: b.email || null, password: b.email ? "Demo3mWn8vLz" : null }; },
     async create_login(b) { return { ok: true, email: b.email, password: "Demo5rKx7pWa" }; },
     async reset_password() { return { ok: true, email: "ornek@firma.com", password: "Demo9hTc4bNs" }; },
-    async update_company(b) { const f = firms.find((x) => x.id === b.company_id); Object.assign(f, Object.fromEntries(Object.entries(b).filter(([k]) => ["name", "fee_usd", "note", "active"].includes(k)))); return { ok: true }; },
-    async mark_paid(b) { const u = usage.find((x) => x.company_id === b.company_id && x.month === b.month); u.paid = true; u.paid_try = b.paid_try; return { ok: true }; },
-    async unmark_paid(b) { const u = usage.find((x) => x.company_id === b.company_id && x.month === b.month); u.paid = false; return { ok: true }; },
+    async update_company(b) {
+      const f = firms.find((x) => x.id === b.company_id);
+      for (const k of ["name", "note", "active", "setup_fee", "fee_per_transfer", "sold_by"]) if (b[k] !== undefined) f[k] = ["setup_fee", "fee_per_transfer"].includes(k) ? Number(b[k]) : b[k];
+      if (b.currency) f.currency = b.currency;
+      if (b.setup_paid !== undefined) { f.setup_paid_at = b.setup_paid ? (b.setup_paid_at || today()) : null; f.setup_paid_try = b.setup_paid ? b.setup_paid_try : null; }
+      return { ok: true };
+    },
+    async mark_paid(b) { const u = bill.find((x) => x.company_id === b.company_id && x.month === b.month); Object.assign(u, { paid: true, paid_try: b.paid_try ?? Math.round(u.amount * rates[u.currency]), paid_at: new Date().toISOString(), invoice_no: b.invoice_no || null }); return { ok: true }; },
+    async unmark_paid(b) { const u = bill.find((x) => x.company_id === b.company_id && x.month === b.month); u.paid = false; return { ok: true }; },
     async system() {
-      return { channel: "telegram", whatsapp_configured: false, ai: { primary: "gemini", groq: true, queue: { pending: 0, failed_7d: 0, done_7d: 3 }, failures: [] },
-        flights: [{ name: "aerodatabox", limit: 190, used: 4, configured: true }, { name: "flightera", limit: 950, used: 1, configured: true }, { name: "airlabs", limit: 950, used: 1, configured: true }, { name: "aviationstack", limit: 95, used: 0, configured: false }],
+      return { channel: "whatsapp", whatsapp_configured: true, ai: { primary: "gemini", groq: true, queue: { pending: 0, failed_7d: 0, done_7d: 3 }, failures: [] },
+        flights: [{ name: "aerodatabox", limit: 190, used: 4, configured: true }],
         cron: [{ status_code: 200, content: '{"reminders":0}', created: new Date().toISOString() }],
-        fx: [{ currency: "EUR", rate: 48.9, day: new Date().toISOString().slice(0, 10) }, { currency: "GBP", rate: 56.2, day: new Date().toISOString().slice(0, 10) }, { currency: "USD", rate: 42.1, day: new Date().toISOString().slice(0, 10) }],
-        counts: { companies: 2, drivers: 6, res_24h: 3, msgs_in_24h: 14, telegram_linked: 5 } };
+        fx: Object.entries(rates).filter(([c]) => c !== "TRY").map(([currency, rate]) => ({ currency, rate, day: today() })),
+        counts: { companies: 2, drivers: 10, res_24h: 3, msgs_in_24h: 14, telegram_linked: 0 } };
     },
   };
 }
@@ -238,7 +261,7 @@ async function boot() {
 function renderLogin(err = "") {
   $("#top").hidden = true;
   app.innerHTML = `<div class="login card pad">
-    <div class="row" style="margin-bottom:10px"><div class="logo">FS</div><h1 style="font-size:19px;margin:0">Sistem Yönetimi</h1></div>
+    <div class="row" style="margin-bottom:10px"><div class="logo">SP</div><h1 style="font-size:19px;margin:0">ShuttlePing · Sistem Yönetimi</h1></div>
     <form id="lf">
       <label class="fl"><span>E-posta</span><input type="email" name="email" autocomplete="username" required></label>
       <label class="fl"><span>Şifre</span><input type="password" name="password" autocomplete="current-password" required></label>
@@ -268,33 +291,43 @@ function render() {
 // ═════════════ Firmalar ═════════════
 async function renderFirms() {
   const o = await api.overview();
-  const cs = o.companies;
-  const act = cs.filter((c) => c.active);
-  const sumT = cs.reduce((a, c) => a + c.this_month.transfers, 0), sumU = cs.reduce((a, c) => a + c.this_month.usd, 0);
-  const unpaid = cs.reduce((a, c) => a + c.unpaid.usd, 0);
+  const cs = o.companies, R = o.rates || {};
+  const real = cs.filter((c) => !c.is_demo);
+  const act = real.filter((c) => c.active);
+  const monthPairs = real.map((c) => [c.this_month.amount, c.currency]);
+  const setupPaid = real.filter((c) => c.setup_paid_at).map((c) => [c.setup_fee, c.currency]);
+  const paidPairs = real.map((c) => [c.paid_total, c.currency]);
+  const duePairs = real.map((c) => [c.due.total, c.currency]);
+  const dueTL = toTL(duePairs, R);
+  const bySeller = {};
+  for (const c of real) { const k = c.sold_by || "—"; (bySeller[k] ||= { n: 0, pairs: [] }); bySeller[k].n++; bySeller[k].pairs.push([c.paid_total, c.currency]); }
   app.innerHTML = `
     <div class="stats">
-      <div class="card stat"><div class="k">Aktif firma</div><div class="v">${act.length}</div><div class="s">${cs.length - act.length ? `${cs.length - act.length} durdurulmuş` : "hepsi aktif"}</div></div>
-      <div class="card stat"><div class="k">${esc(monthName(o.month))} transfer</div><div class="v">${nf(sumT)}</div><div class="s">tamamlanan</div></div>
-      <div class="card stat"><div class="k">Bu ay kazanç</div><div class="v">${USD(sumU)}</div><div class="s">${o.usd_rate ? `≈ ${TL(sumU * o.usd_rate)} (1$ = ${nf(o.usd_rate, 2)} TL)` : "kur yok"}</div></div>
-      <div class="card stat"><div class="k">Ödenmemiş (geçmiş aylar)</div><div class="v" style="color:${unpaid ? "var(--warn)" : "inherit"}">${USD(unpaid)}</div><div class="s">${unpaid ? "Ücretler sekmesinden işaretleyin" : "borç yok"}</div></div>
+      <div class="card stat"><div class="k">Aktif firma</div><div class="v">${act.length}</div><div class="s">${real.length - act.length ? `${real.length - act.length} durdurulmuş · ` : ""}${cs.length - real.length ? "demo hariç" : "hepsi gerçek"}</div></div>
+      <div class="card stat"><div class="k">${esc(monthName(o.month))} transfer</div><div class="v">${nf(real.reduce((a, c) => a + c.this_month.transfers, 0))}</div><div class="s">tamamlanan · ${sumCur(monthPairs)} (ay sonu fatura)</div></div>
+      <div class="card stat"><div class="k">Tahsil edilen (toplam)</div><div class="v">${sumCur(paidPairs)}</div><div class="s">kurulum: ${sumCur(setupPaid)}</div></div>
+      <div class="card stat"><div class="k">Bekleyen alacak</div><div class="v" style="color:${dueTL > 0 || duePairs.some(([n]) => n > 0) ? "var(--warn)" : "inherit"}">${sumCur(duePairs)}</div>
+        <div class="s">${Number.isFinite(dueTL) && dueTL ? `≈ ${TL(dueTL)} · ` : ""}ödenmemiş kurulum + geçmiş aylar</div></div>
     </div>
+    ${Object.keys(bySeller).length > 1 || !bySeller["—"] ? `<div class="small muted" style="margin-top:6px">Satışa göre: ${Object.entries(bySeller).map(([k, v]) => `<b>${esc(k)}</b> ${v.n} firma · tahsil ${sumCur(v.pairs)}`).join(" &nbsp;·&nbsp; ")}</div>` : ""}
     <div class="row" style="margin:22px 0 10px"><h2 style="margin:0" class="grow">Firmalar</h2><button class="btn primary" id="newFirm">＋ Yeni firma aç</button></div>
     <div class="card" style="overflow-x:auto"><table class="t"><thead><tr>
-      <th>Firma</th><th class="hide-sm">Ana kişi</th><th class="n">Şoför</th><th class="n">Bu ay</th><th class="n">Ücret</th><th>Durum</th><th class="hide-sm">Son hareket</th>
+      <th>Firma</th><th class="hide-sm">Yetkili</th><th class="n">Bu ay</th><th class="n">Toplam transfer</th><th>Kurulum</th><th class="n">Transfer başı</th><th class="n">Alacak</th><th class="hide-sm">Satış</th>
     </tr></thead><tbody>
     ${cs.map((c) => `<tr class="click" data-id="${c.id}">
-      <td><b>${c.name ? esc(c.name) : `<span style="color:var(--warn)">Adsız firma</span>`}</b>${c.note ? `<div class="small muted">${esc(c.note)}</div>` : ""}</td>
+      <td><b>${c.name ? esc(c.name) : `<span style="color:var(--warn)">Adsız firma</span>`}</b>
+        ${c.is_demo ? ` <span class="chip mute">Demo</span>` : ""}${c.active ? "" : ` <span class="chip bad">Durduruldu</span>`}
+        <div class="small muted">${c.drivers} şoför${c.clinics ? ` · ${c.clinics} klinik` : ""} · ${ago(c.last_activity)}${c.note ? " · " + esc(c.note) : ""}</div></td>
       <td class="hide-sm">${esc(c.owner || "—")}<div class="small muted">${esc(phone(c.owner_phone))}</div></td>
-      <td class="n">${c.drivers}</td>
-      <td class="n">${c.this_month.transfers} iş<div class="small muted">${USD(c.this_month.usd)}</div></td>
-      <td class="n">${USD(c.fee_usd)}/iş</td>
-      <td>${c.active ? `<span class="chip ok">Aktif</span>` : `<span class="chip bad">Durduruldu</span>`}
-          ${c.unpaid.months ? ` <span class="chip warn">${c.unpaid.months} ay ödenmedi</span>` : ""}</td>
-      <td class="hide-sm small muted">${ago(c.last_activity)}</td>
-    </tr>`).join("") || `<tr><td colspan="7" class="empty">Henüz firma yok.</td></tr>`}
+      <td class="n">${c.this_month.transfers}<div class="small muted">${M(c.this_month.amount, c.currency)}</div></td>
+      <td class="n">${nf(c.done_all)}</td>
+      <td>${c.setup_fee ? `${M(c.setup_fee, c.currency)} ${c.setup_paid_at ? `<span class="chip ok">Ödendi</span>` : `<span class="chip warn">Bekliyor</span>`}` : `<span class="small muted">yok</span>`}</td>
+      <td class="n">${M(c.fee_per_transfer, c.currency)}</td>
+      <td class="n">${c.due.total ? `<b style="color:var(--warn)">${M(c.due.total, c.currency)}</b>${c.due.months ? `<div class="small muted">${c.due.months} ay</div>` : ""}` : `<span class="small muted">—</span>`}</td>
+      <td class="hide-sm">${esc(c.sold_by || "—")}</td>
+    </tr>`).join("") || `<tr><td colspan="8" class="empty">Henüz firma yok.</td></tr>`}
     </tbody></table></div>
-    <p class="small muted">Firma panel adresi: <a href="${PANEL_URL}" target="_blank">${esc(PANEL_URL)}</a></p>`;
+    <p class="small muted">Transfer: ay içinde tamamlanan (şoförün bıraktığı) işler sayılır; iptal ve taslaklar sayılmaz. Firma panel adresi: <a href="${PANEL_URL}" target="_blank">${esc(PANEL_URL)}</a></p>`;
   $("#newFirm").onclick = newFirm;
   app.querySelectorAll("tr[data-id]").forEach((tr) => tr.onclick = () => firmDetail(tr.dataset.id));
 }
@@ -317,9 +350,14 @@ function newFirm() {
         <label class="fl req"><span>Ana kişi (ad soyad)</span><input name="full_name" required minlength="2"></label>
         <label class="fl req"><span>WhatsApp numarası</span><input name="phone" required inputmode="tel" placeholder="0532 123 45 67"></label>
       </div>
+      <label class="fl req"><span>Panel girişi e-postası</span><input name="email" type="email" required></label>
       <div class="grid2">
-        <label class="fl req"><span>Panel girişi e-postası</span><input name="email" type="email" required></label>
-        <label class="fl"><span>Transfer başı ücret ($)</span><input name="fee_usd" type="number" min="0" step="0.1" value="1"></label>
+        <label class="fl"><span>Kurulum ücreti</span><input name="setup_fee" type="number" min="0" step="1" value="1500"></label>
+        <label class="fl"><span>Transfer başı ücret</span><input name="fee_per_transfer" type="number" min="0" step="0.1" value="2"></label>
+      </div>
+      <div class="grid2">
+        <label class="fl"><span>Para birimi</span><select name="currency"><option>EUR</option><option>USD</option><option>GBP</option><option>TRY</option></select></label>
+        <label class="fl"><span>Satışı yapan</span><input name="sold_by" list="sellers" placeholder="Kamer / Kaan"><datalist id="sellers"><option>Kamer</option><option>Kaan</option></datalist></label>
       </div>
       <div class="row"><button class="btn primary">Hesabı aç</button><span class="small muted" id="nfMsg"></span></div>
     </form><div id="nfOut"></div>`, (el) => {
@@ -350,11 +388,29 @@ async function firmDetail(id) {
     <form id="cf" class="card pad" style="display:flex;flex-direction:column;gap:12px">
       <div class="grid2">
         <label class="fl"><span>Firma adı</span><input name="name" value="${esc(c.name || "")}" minlength="2" maxlength="60" required></label>
-        <label class="fl"><span>Transfer başı ücret ($)</span><input name="fee_usd" type="number" min="0" step="0.1" value="${c.fee_usd}"></label>
+        <label class="fl"><span>Satışı yapan</span><input name="sold_by" value="${esc(c.sold_by || "")}" list="sellers2" placeholder="Kamer / Kaan"><datalist id="sellers2"><option>Kamer</option><option>Kaan</option></datalist></label>
       </div>
+      <div class="grid2">
+        <label class="fl"><span>Kurulum ücreti</span><input name="setup_fee" type="number" min="0" step="1" value="${c.setup_fee}"></label>
+        <label class="fl"><span>Transfer başı ücret</span><input name="fee_per_transfer" type="number" min="0" step="0.1" value="${c.fee_per_transfer}"></label>
+      </div>
+      <label class="fl"><span>Para birimi</span><select name="currency">${["EUR", "USD", "GBP", "TRY"].map((x) => `<option ${x === c.currency ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       <label class="fl"><span>Not (sadece siz görürsünüz)</span><input name="note" value="${esc(c.note || "")}" maxlength="500"></label>
       <div class="row"><button class="btn primary">Kaydet</button></div>
     </form>
+
+    <h2>Hesap özeti</h2>
+    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Kalem</th><th class="n">Transfer</th><th class="n">Tutar</th><th>Durum</th><th></th></tr></thead><tbody>
+      <tr><td><b>Kurulum</b><div class="small muted">tek sefer</div></td><td class="n">—</td><td class="n">${M(c.setup_fee, c.currency)}</td>
+        <td>${!c.setup_fee ? `<span class="small muted">ücretsiz</span>` : c.setup_paid_at ? `<span class="chip ok">Ödendi</span> <span class="small muted">${day(c.setup_paid_at)}${c.setup_paid_try ? " · " + TL(c.setup_paid_try) : ""}</span>` : `<span class="chip warn">Bekliyor</span>`}</td>
+        <td class="n">${!c.setup_fee ? "" : c.setup_paid_at ? `<button class="btn sm" data-setup="0">Geri al</button>` : `<button class="btn sm primary" data-setup="1">Ödendi</button>`}</td></tr>
+      ${(d.bill || []).map((u) => { const m = String(u.month).slice(0, 10), cur = m.slice(0, 7) === today().slice(0, 7); return `<tr><td>${esc(monthName(m))}<div class="small muted">${u.transfers} × ${M(u.fee, u.currency)}</div></td>
+        <td class="n">${u.transfers}</td><td class="n">${M(u.amount, u.currency)}</td>
+        <td>${u.paid ? `<span class="chip ok">Ödendi</span> <span class="small muted">${u.invoice_no ? esc(u.invoice_no) + " · " : ""}${u.paid_try != null ? TL(u.paid_try) : ""}</span>` : !u.amount ? `<span class="small muted">—</span>` : cur ? `<span class="chip mute">Ay sonu</span>` : `<span class="chip warn">Bekliyor</span>`}</td>
+        <td class="n">${u.paid ? `<button class="btn sm" data-unpay="${m}">Geri al</button>` : u.amount && !cur ? `<button class="btn sm primary" data-pay="${m}|${u.amount}|${u.currency}">Ödendi</button>` : ""}</td></tr>`; }).join("")}
+      <tr><td><b>Toplam</b></td><td class="n"><b>${(d.bill || []).reduce((a, u) => a + u.transfers, 0)}</b></td>
+        <td class="n"><b>${M(c.setup_fee + (d.bill || []).reduce((a, u) => a + u.amount, 0), c.currency)}</b></td><td colspan="2"></td></tr>
+    </tbody></table></div>
 
     <h2>Yöneticiler</h2>
     <div class="card">${d.admins.map((a) => `<div class="pad row" style="border-bottom:1px solid var(--line)">
@@ -387,9 +443,29 @@ async function firmDetail(id) {
     $("#cf", el).onsubmit = async (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
-      try { await api.update_company({ company_id: id, name: f.name, fee_usd: f.fee_usd, note: f.note }); toast("Kaydedildi"); renderFirms(); }
+      try { await api.update_company({ company_id: id, name: f.name, note: f.note, sold_by: f.sold_by, setup_fee: f.setup_fee, fee_per_transfer: f.fee_per_transfer, currency: f.currency }); toast("Kaydedildi"); close(); await firmDetail(id); render(); }
       catch (er) { toast(er.message); }
     };
+    el.querySelectorAll("[data-setup]").forEach((b) => b.onclick = async () => {
+      try {
+        if (b.dataset.setup === "1") {
+          const when = prompt("Kurulum ücretinin ödendiği tarih (YYYY-AA-GG):", today()); if (when === null) return;
+          const tl = prompt("Alınan TL tutarı (boş bırakabilirsiniz):", ""); if (tl === null) return;
+          await api.update_company({ company_id: id, setup_paid: true, setup_paid_at: when.trim(), setup_paid_try: tl.trim() === "" ? null : Number(tl.replace(/\./g, "").replace(",", ".")) });
+        } else {
+          if (!confirm("Kurulum ödemesi geri alınsın mı?")) return;
+          await api.update_company({ company_id: id, setup_paid: false });
+        }
+        toast("Kaydedildi"); close(); await firmDetail(id); render();
+      } catch (er) { toast(er.message); }
+    });
+    el.querySelectorAll("[data-pay]").forEach((b) => b.onclick = async () => {
+      const [m, amount, cur] = b.dataset.pay.split("|");
+      if (await payMonth(id, m, Number(amount), cur)) { close(); await firmDetail(id); render(); }
+    });
+    el.querySelectorAll("[data-unpay]").forEach((b) => b.onclick = async () => {
+      try { await api.unmark_paid({ company_id: id, month: b.dataset.unpay }); close(); await firmDetail(id); render(); } catch (er) { toast(er.message); }
+    });
     $("#af", el).onsubmit = async (e) => {
       e.preventDefault();
       try {
@@ -419,36 +495,52 @@ async function firmDetail(id) {
 }
 
 // ═════════════ Ücretler ═════════════
+/** Ay ödemesi: fatura no + alınan TL (boşsa güncel kurla) */
+async function payMonth(companyId, month, amount, cur) {
+  let rates = {};
+  try { rates = (await api.usage({ months: 1 })).rates || {}; } catch { /* kur yok */ }
+  const sug = rates[cur] ? Math.round(amount * rates[cur]) : "";
+  const inv = prompt(`${monthName(month)} — ${M(amount, cur)}\nFatura no (boş bırakabilirsiniz):`, "");
+  if (inv === null) return false;
+  const tl = prompt(`Alınan TL tutarı (boş bırakılırsa güncel kurla hesaplanır${sug ? ": ≈ " + TL(sug) : ""}):`, sug);
+  if (tl === null) return false;
+  try {
+    await api.mark_paid({ company_id: companyId, month, invoice_no: inv.trim() || null, paid_try: tl === "" ? null : Number(String(tl).replace(/\./g, "").replace(",", ".")) });
+    toast("Ödendi olarak işaretlendi"); return true;
+  } catch (er) { toast(er.message); return false; }
+}
+
 async function renderBilling() {
-  const u = await api.usage({ months: 6 });
+  const u = await api.usage({ months: 12 });
+  const R = u.rates || {};
   const months = [...new Set(u.rows.map((r) => String(r.month).slice(0, 10)))];
-  const rate = u.usd_rate;
-  app.innerHTML = `<p class="muted" style="margin-top:16px">Her firmadan tamamlanan transfer başına ücret alınır. İptal edilen ve taslak işler sayılmaz. TL karşılığı güncel TCMB dolar kuruyla (${rate ? nf(rate, 2) + " TL" : "kur yok"}) hesaplanır; ödeme alındığında "Ödendi" ile işaretleyin.</p>
+  app.innerHTML = `<p class="muted" style="margin-top:16px">Her ay, o ay tamamlanan transfer × firmanın transfer başı ücreti faturalanır (iptal ve taslaklar sayılmaz). Ödeme alınca "Ödendi" ile fatura numarasını ve alınan TL'yi kaydedin; ödenen ayın tutarı sonradan ücret değişse de aynı kalır. Kurulum ücretleri Firmalar → firma detayında.
+    ${R.EUR ? `<br>Kur (TCMB): 1€ = ${nf(R.EUR, 2)} TL${R.USD ? ` · 1$ = ${nf(R.USD, 2)} TL` : ""}` : ""}</p>
     ${months.map((m) => {
-      const rows = u.rows.filter((r) => String(r.month).slice(0, 10) === m);
-      const tot = rows.reduce((a, r) => a + Number(r.usd), 0);
+      const rows = u.rows.filter((r) => String(r.month).slice(0, 10) === m && (r.transfers || r.paid));
       const isCur = m === months[0];
-      return `<h2>${esc(monthName(m))} ${isCur ? `<span class="chip info">devam ediyor</span>` : ""}</h2>
-      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Firma</th><th class="n">Transfer</th><th class="n">Ücret</th><th class="n">≈ TL</th><th>Durum</th><th></th></tr></thead><tbody>
-      ${rows.map((r) => `<tr><td>${esc(r.name || "Adsız firma")}</td><td class="n">${r.transfers}</td><td class="n">${USD(r.usd)}</td>
-        <td class="n">${rate ? TL(r.usd * rate) : "—"}</td>
-        <td>${r.paid ? `<span class="chip ok">Ödendi</span> <span class="small muted">${r.paid_try != null ? TL(r.paid_try) + " · " : ""}${dt(r.paid_at)}</span>`
-          : r.transfers ? (isCur ? `<span class="chip mute">Ay sonu</span>` : `<span class="chip warn">Bekliyor</span>`) : `<span class="small muted">—</span>`}</td>
+      const pairs = rows.filter((r) => !r.is_demo).map((r) => [r.amount, r.currency]);
+      const tlTotal = rows.filter((r) => !r.is_demo).reduce((t, r) => t + (r.paid && r.paid_try != null ? Number(r.paid_try) : r.amount * (R[r.currency] ?? NaN)), 0);
+      return `<h2>${esc(monthName(m))} ${isCur ? `<span class="chip info">devam ediyor · ay sonu faturalanır</span>` : ""}</h2>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Firma</th><th class="n">Transfer</th><th class="n">Ücret</th><th class="n">Tutar</th><th class="n hide-sm">≈ TL</th><th>Durum</th><th></th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${esc(r.name || "Adsız firma")}${r.is_demo ? ` <span class="chip mute">Demo</span>` : ""}</td><td class="n">${r.transfers}</td><td class="n">${M(r.fee, r.currency)}</td><td class="n"><b>${M(r.amount, r.currency)}</b></td>
+        <td class="n hide-sm">${r.paid && r.paid_try != null ? TL(r.paid_try) : R[r.currency] ? TL(r.amount * R[r.currency]) : "—"}</td>
+        <td>${r.paid ? `<span class="chip ok">Ödendi</span> <span class="small muted">${r.invoice_no ? esc(r.invoice_no) + " · " : ""}${dt(r.paid_at)}</span>`
+          : !r.amount ? `<span class="small muted">ücretsiz</span>` : isCur ? `<span class="chip mute">Ay sonu</span>` : `<span class="chip warn">Bekliyor</span>`}</td>
         <td class="n">${r.paid ? `<button class="btn sm" data-unpay="${r.company_id}|${m}">Geri al</button>`
-          : r.transfers ? `<button class="btn sm" data-pay="${r.company_id}|${m}|${r.usd}">Ödendi</button>` : ""}</td></tr>`).join("")}
-      <tr><td><b>Toplam</b></td><td class="n"><b>${rows.reduce((a, r) => a + r.transfers, 0)}</b></td><td class="n"><b>${USD(tot)}</b></td><td class="n"><b>${rate ? TL(tot * rate) : "—"}</b></td><td colspan="2"></td></tr>
+          : r.amount && !isCur ? `<button class="btn sm primary" data-pay="${r.company_id}|${m}|${r.amount}|${r.currency}">Ödendi</button>` : ""}</td></tr>`).join("")
+        || `<tr><td colspan="7" class="empty">Bu ay tamamlanan transfer yok.</td></tr>`}
+      ${rows.length ? `<tr><td><b>Toplam</b> <span class="small muted">(demo hariç)</span></td><td class="n"><b>${rows.filter((r) => !r.is_demo).reduce((a, r) => a + r.transfers, 0)}</b></td><td></td>
+        <td class="n"><b>${sumCur(pairs)}</b></td><td class="n hide-sm"><b>${Number.isFinite(tlTotal) ? TL(tlTotal) : "—"}</b></td><td colspan="2"></td></tr>` : ""}
       </tbody></table></div>`;
     }).join("")}`;
   app.querySelectorAll("[data-pay]").forEach((b) => b.onclick = async () => {
-    const [cid, m, usd] = b.dataset.pay.split("|");
-    const sug = rate ? Math.round(Number(usd) * rate) : "";
-    const v = prompt(`${monthName(m)} ödemesi — alınan TL tutarı (boş bırakılırsa kurla hesaplanır):`, sug);
-    if (v === null) return;
-    try { await api.mark_paid({ company_id: cid, month: m, paid_try: v === "" ? null : Number(String(v).replace(/\./g, "").replace(",", ".")) }); toast("Ödendi olarak işaretlendi"); renderBilling(); }
-    catch (er) { toast(er.message); }
+    const [cid, m, amount, cur] = b.dataset.pay.split("|");
+    if (await payMonth(cid, m, Number(amount), cur)) renderBilling();
   });
   app.querySelectorAll("[data-unpay]").forEach((b) => b.onclick = async () => {
     const [cid, m] = b.dataset.unpay.split("|");
+    if (!confirm(`${monthName(m)} ödemesi geri alınsın mı?`)) return;
     try { await api.unmark_paid({ company_id: cid, month: m }); renderBilling(); } catch (er) { toast(er.message); }
   });
 }
