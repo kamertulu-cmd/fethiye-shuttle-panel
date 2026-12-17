@@ -594,14 +594,14 @@ function demoApi() {
     async setAgency(id, active) { demoAgencies.find((a) => a.id === id).active = active; },
     async setAgencyLedger(id, v) { demoAgencies.find((a) => a.id === id).show_ledger = v; },
     async users() { return demoUsers; },
-    async userAdd(u) { demoUsers.push({ id: "u" + Date.now(), ...u, has_login: true }); return { ok: true, email: u.email, password: "Demo1234abcd" }; },
+    async userAdd(u) { demoUsers.push({ id: "u" + Date.now(), ...u, has_login: true }); return { ok: true, email: u.email, password: u.password || "Demo1234abcd" }; },
     async userRole(id, role) { demoUsers.find((u) => u.id === id).role = role; },
     async userRemove(id) { demoUsers.splice(demoUsers.findIndex((u) => u.id === id), 1); },
-    async userReset(id) { const u = demoUsers.find((x) => x.id === id); return { ok: true, email: u.email, password: "Demo5678efgh" }; },
+    async userReset(id, email, password) { const u = demoUsers.find((x) => x.id === id); return { ok: true, email: u.email || email, password: password || "Demo5678efgh" }; },
     async clinicUsers() { return demoClinicUsers; },
-    async clinicUserAdd(agency_id, full_name, email) { demoClinicUsers.push({ id: "k" + Date.now(), agency_id, full_name, email, active: true, last_login: null }); return { ok: true, email, password: "Klinik2468abcd" }; },
+    async clinicUserAdd(agency_id, full_name, email, password) { demoClinicUsers.push({ id: "k" + Date.now(), agency_id, full_name, email, active: true, last_login: null }); return { ok: true, email, password: password || "Klinik2468abcd" }; },
     async clinicUserRemove(id) { demoClinicUsers.splice(demoClinicUsers.findIndex((u) => u.id === id), 1); },
-    async clinicUserReset(id) { const u = demoClinicUsers.find((x) => x.id === id); return { ok: true, email: u.email, password: "Klinik1357efgh" }; },
+    async clinicUserReset(id, password) { const u = demoClinicUsers.find((x) => x.id === id); return { ok: true, email: u.email, password: password || "Klinik1357efgh" }; },
     async clinicUserActive(id, active) { demoClinicUsers.find((u) => u.id === id).active = active; },
     async demoFlight() { return { ok: true, warnings: [] }; },
     async linked() { return []; },
@@ -706,11 +706,11 @@ async function realApi() {
     async userAdd(u) { return fn({ action: "user_add", ...u }); },
     async userRole(id, role) { return fn({ action: "user_role", id, role }); },
     async userRemove(id) { return fn({ action: "user_remove", id }); },
-    async userReset(id, email) { return fn({ action: "user_reset", id, email }); },
+    async userReset(id, email, password) { return fn({ action: "user_reset", id, email, password }); },
     async clinicUsers() { return (await fn({ action: "clinic_users" })).users; },
-    async clinicUserAdd(agency_id, full_name, email) { return fn({ action: "clinic_user_add", agency_id, full_name, email }); },
+    async clinicUserAdd(agency_id, full_name, email, password) { return fn({ action: "clinic_user_add", agency_id, full_name, email, password }); },
     async clinicUserRemove(id) { return fn({ action: "clinic_user_remove", id }); },
-    async clinicUserReset(id) { return fn({ action: "clinic_user_reset", id }); },
+    async clinicUserReset(id, password) { return fn({ action: "clinic_user_reset", id, password }); },
     async clinicUserActive(id, active) { return fn({ action: "clinic_user_active", id, active }); },
     async demoFlight(id, min) { return fn({ action: "demo_flight", id, min }); },
     async linked(r) {
@@ -1925,7 +1925,7 @@ async function renderSettings() {
             <small class="muted">${esc(prettyPhone(u.phone))}${u.email ? " · " + esc(u.email) : " · panel girişi yok"}</small></span>
           <select data-u-role="${esc(u.id)}" style="width:auto" ${u.me || u.is_owner ? "disabled" : ""}>
             ${Object.entries(ROLE_TR).map(([k, v]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${v}</option>`).join("")}</select>
-          ${u.me ? "" : `<button class="btn" data-u-reset="${esc(u.id)}">${u.has_login ? "🔑 Şifre" : "Giriş aç"}</button>`}
+          ${u.me ? "" : `<button class="btn" data-u-reset="${esc(u.id)}">${u.has_login ? "🔑 Şifre değiştir" : "Giriş aç"}</button>`}
           ${u.me || u.is_owner ? "" : `<button class="btn danger" data-u-del="${esc(u.id)}">Sil</button>`}
         </div>`).join("")}
       <button class="btn primary" id="uAdd">＋ Kullanıcı ekle</button>
@@ -1943,9 +1943,9 @@ async function renderSettings() {
             <input type="checkbox" data-ag-ledger="${esc(a.id)}" style="width:auto" ${a.show_ledger ? "checked" : ""}></label>
           ${list.map((u) => `<div class="set-row" style="flex-wrap:wrap;gap:6px">
             <span style="flex:1;min-width:160px">${esc(u.full_name)} ${u.active ? "" : '<span class="pill-off">Kapalı</span>'}<br><small class="muted">${esc(u.email)} · ${u.last_login ? "son giriş " + esc(dayTitle(localParts(u.last_login).date)) + " " + localParts(u.last_login).time : "henüz girmedi"}</small></span>
-            <button class="btn" data-cu-reset="${esc(u.id)}">🔑 Şifre</button>
+            <button class="btn" data-cu-reset="${esc(u.id)}">🔑 Şifre değiştir</button>
             <button class="btn" data-cu-act="${esc(u.id)}">${u.active ? "Kapat" : "Aç"}</button>
-            <button class="btn danger" data-cu-del="${esc(u.id)}">Sil</button></div>`).join("") || '<small class="muted">Henüz giriş yapan personel yok.</small>'}
+            <button class="btn danger" data-cu-del="${esc(u.id)}">Sil</button></div>`).join("") || '<small class="muted">Henüz kullanıcı yok. "＋ Klinik kullanıcısı" ile personeli ekleyin; e-postası kullanıcı adı olur, şifresini siz belirlersiniz.</small>'}
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn primary" data-cu-add="${esc(a.id)}">＋ Klinik kullanıcısı</button>
             <button class="btn" data-ag-copy="${esc(a.id)}" title="Girişsiz talep formu">🔗 Girişsiz form linki</button></div>
@@ -1954,11 +1954,38 @@ async function renderSettings() {
     </div>`;
   app.innerHTML = coCard + setCard + usersCard + clinicCard + demoCard;
 
+  /** Şifre alanı: boş bırakılırsa sistem otomatik üretir; "Üret" düğmesi görünür bir şifre yazar */
+  const pwField = (label = "Şifre") => `
+    <label class="fl"><span>${label} <small>(en az 8 karakter · boş bırakırsanız otomatik oluşturulur)</small></span>
+      <span style="display:flex;gap:6px"><input name="password" type="text" minlength="8" maxlength="72" autocomplete="new-password" spellcheck="false" style="flex:1;font-family:ui-monospace,monospace">
+      <button type="button" class="btn" data-gen>🎲 Üret</button></span></label>`;
+  const bindGen = (el) => { const b = el.querySelector("[data-gen]"); if (b) b.onclick = () => {
+    const c = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"; const r = crypto.getRandomValues(new Uint32Array(10));
+    el.querySelector("input[name=password]").value = [...r].map((n) => c[n % c.length]).join(""); }; };
+  /** Kullanıcının şifresini değiştir: yöneticinin yazdığı ya da otomatik */
+  const passwordSheet = (who, needEmail, save, url, title) => sheet(`
+    <h2 style="margin-top:8px">🔑 ${esc(who)} · şifre</h2>
+    <p class="muted" style="margin:-4px 0 10px">Eski şifre çalışmaz. Yeni şifreyi kişiye iletin; kişi girdikten sonra kendisi de değiştirebilir.</p>
+    <form class="f" id="pwSet" style="padding:0">
+      ${needEmail ? `<label class="fl req"><span>Giriş e-postası</span><input name="email" type="email" required></label>` : ""}
+      ${pwField("Yeni şifre")}
+      <button class="btn primary block">Şifreyi kaydet</button>
+    </form>`, (el, close) => {
+    bindGen(el);
+    $("#pwSet", el).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target, pw = f.password.value.trim();
+      if (pw && pw.length < 8) return toast("Şifre en az 8 karakter olmalı");
+      try { const out = await save(pw || null, needEmail ? f.email.value.trim() : null); close(); showCreds(title, who, out, url); }
+      catch (err) { toast(err.message); }
+    };
+  });
+
   /** Yeni giriş bilgisi: bir kez gösterilir, kopyalanıp kişiye iletilir */
   const showCreds = (title, who, out, url) => {
-    const text = `${title}\nGiriş: ${url}\nE-posta: ${out.email}\nGeçici şifre: ${out.password}\nİlk girişte şifrenizi değiştirin.`;
+    const text = `${title}\nGiriş: ${url}\nE-posta: ${out.email}\nŞifre: ${out.password}\nİsterseniz girdikten sonra sağ üstteki adınızdan şifrenizi değiştirebilirsiniz.`;
     sheet(`<h2 style="margin-top:8px">${esc(who)} için giriş bilgisi</h2>
-      <p class="muted">Bu şifre bir daha gösterilmez. Kopyalayıp kişiye WhatsApp'tan iletin.</p>
+      <p class="muted">Bu şifre bir daha gösterilmez (unutulursa yenisini verirsiniz). Kopyalayıp kişiye WhatsApp'tan iletin.</p>
       <textarea readonly rows="5" style="width:100%;font-family:ui-monospace,monospace" id="crT">${esc(text)}</textarea>
       <div class="actions"><button class="btn primary" id="crC">📋 Kopyala</button></div>`, (el) => {
       $("#crC", el).onclick = async () => { try { await navigator.clipboard.writeText(text); toast("Kopyalandı"); } catch { $("#crT", el).select(); } };
@@ -1972,10 +1999,7 @@ async function renderSettings() {
   }));
   app.querySelectorAll("[data-u-reset]").forEach((b) => (b.onclick = async () => {
     const u = users.find((x) => x.id === b.dataset.uReset);
-    let email = null;
-    if (!u.has_login) { email = prompt(`${u.full_name} için giriş e-postası`); if (!email) return; }
-    else if (!(await ask(`${u.full_name} için yeni geçici şifre oluşturulsun mu? Eski şifresi çalışmaz.`, "Yeni şifre"))) return;
-    try { showCreds("ShuttlePing panel girişi", u.full_name, await api.userReset(u.id, email), panelUrl); } catch (e) { toast(e.message); }
+    passwordSheet(u.full_name, !u.has_login, (pw, email) => api.userReset(u.id, email, pw), panelUrl, "ShuttlePing panel girişi");
   }));
   app.querySelectorAll("[data-u-del]").forEach((b) => (b.onclick = async () => {
     const u = users.find((x) => x.id === b.dataset.uDel);
@@ -1988,17 +2012,19 @@ async function renderSettings() {
       <label class="fl req"><span>Ad soyad</span><input name="full_name" required></label>
       <label class="fl req"><span>WhatsApp numarası</span><input name="phone" type="tel" placeholder="0532 …" required></label>
       <label class="fl req"><span>E-posta <small>(panel girişi)</small></span><input name="email" type="email" required></label>
+      ${pwField()}
       <label class="fl req"><span>Rol</span><select name="role">${Object.entries(ROLE_TR).map(([k, v]) => `<option value="${k}" ${k === "operasyon" ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <small class="muted" id="uInfo"></small>
       <button class="btn primary block">Ekle ve giriş bilgisini göster</button>
     </form>`, (el, close) => {
     const f = $("#uF", el);
-    const info = () => { $("#uInfo", el).textContent = ROLE_INFO[f.role.value]; }; f.role.onchange = info; info();
+    const info = () => { $("#uInfo", el).textContent = ROLE_INFO[f.role.value]; }; f.role.onchange = info; info(); bindGen(el);
     f.onsubmit = async (e) => {
       e.preventDefault();
       const v = Object.fromEntries(new FormData(f));
       try {
-        const out = await api.userAdd({ full_name: v.full_name.trim(), phone: v.phone, email: v.email.trim(), role: v.role });
+        if (v.password.trim() && v.password.trim().length < 8) return toast("Şifre en az 8 karakter olmalı");
+        const out = await api.userAdd({ full_name: v.full_name.trim(), phone: v.phone, email: v.email.trim(), role: v.role, password: v.password.trim() || null });
         close(); renderSettings();
         if (out.password) showCreds("ShuttlePing panel girişi", v.full_name, out, panelUrl);
         else toast(`Eklendi. ${v.full_name} mevcut girişiyle (${out.email}) bu firmayı da görür.`);
@@ -2027,20 +2053,22 @@ async function renderSettings() {
     sheet(`<h2 style="margin-top:8px">${esc(a.name)} · yeni kullanıcı</h2>
       <form class="f" id="cuF" style="padding:6px 0">
         <label class="fl req"><span>Ad soyad</span><input name="full_name" required></label>
-        <label class="fl req"><span>E-posta</span><input name="email" type="email" required></label>
+        <label class="fl req"><span>E-posta <small>(kullanıcı adı olarak bununla girer)</small></span><input name="email" type="email" required></label>
+        ${pwField()}
         <button class="btn primary block">Ekle ve giriş bilgisini göster</button></form>`, (el, close) => {
+      bindGen(el);
       $("#cuF", el).onsubmit = async (e) => {
         e.preventDefault();
         const v = Object.fromEntries(new FormData(e.target));
-        try { const out = await api.clinicUserAdd(a.id, v.full_name.trim(), v.email.trim()); close(); renderSettings(); showCreds(`${a.name} · ShuttlePing klinik paneli`, v.full_name, out, clinicUrl); }
+        if (v.password.trim() && v.password.trim().length < 8) return toast("Şifre en az 8 karakter olmalı");
+        try { const out = await api.clinicUserAdd(a.id, v.full_name.trim(), v.email.trim(), v.password.trim() || null); close(); renderSettings(); showCreds(`${a.name} · ShuttlePing klinik paneli`, v.full_name, out, clinicUrl); }
         catch (err) { toast(err.message); }
       };
     });
   }));
   app.querySelectorAll("[data-cu-reset]").forEach((b) => (b.onclick = async () => {
     const u = cUsers.find((x) => x.id === b.dataset.cuReset);
-    if (!(await ask(`${u.full_name} için yeni geçici şifre oluşturulsun mu?`, "Yeni şifre"))) return;
-    try { showCreds("ShuttlePing klinik paneli", u.full_name, await api.clinicUserReset(u.id), clinicUrl); } catch (e) { toast(e.message); }
+    passwordSheet(u.full_name, false, (pw) => api.clinicUserReset(u.id, pw), clinicUrl, "ShuttlePing klinik paneli");
   }));
   app.querySelectorAll("[data-cu-act]").forEach((b) => (b.onclick = async () => {
     const u = cUsers.find((x) => x.id === b.dataset.cuAct);
