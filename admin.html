@@ -108,6 +108,7 @@
   <div class="tabs" id="tabs">
     <button data-tab="firms" class="on">Firmalar</button>
     <button data-tab="billing">Ücretler</button>
+    <button data-tab="costs">Masraflar</button>
     <button data-tab="system">Sistem</button>
   </div>
   <button class="link-btn" id="logout">Çıkış</button>
@@ -124,6 +125,7 @@ const SYM = { EUR: "€", USD: "$", GBP: "£", TRY: "₺" };
 const M = (n, cur = "EUR") => (SYM[cur] || cur + " ") + nf(n, Number(n) % 1 ? 2 : 0);
 /** Para birimlerine göre toplam: {EUR: 1500, USD: 20} → "€1.500 + $20" */
 const sumCur = (pairs) => { const t = {}; for (const [n, c] of pairs) if (n) t[c] = (t[c] || 0) + Number(n); return Object.entries(t).map(([c, n]) => M(n, c)).join(" + ") || M(0); };
+const USD4 = (n) => "$" + nf(n, Math.abs(Number(n)) < 1 && Number(n) ? 3 : 2);
 const toTL = (pairs, rates) => pairs.reduce((a, [n, c]) => a + Number(n || 0) * (rates?.[c] ?? NaN), 0);
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
 const day = (d) => d ? new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(String(d).slice(0, 10) + "T12:00:00Z")) : "—";
@@ -169,23 +171,42 @@ function demoApi() {
     { company_id: "c1", month: prev(1), transfers: 112, fee: 2, amount: 224, currency: "EUR", paid: true, paid_at: m0, paid_try: 10950, invoice_no: "SP2026-001" },
     { company_id: "c2", month: m0, transfers: 9, fee: 2, amount: 18, currency: "EUR", paid: false },
   ];
+  const costRows = [
+    { company_id: "c1", month: m0, wa_sent: 214, wa_billable: 61, wa_by_cat: { utility: 61, service: 153 }, wa_usd: 1.94, svc: { google_places: 40, ai: 55, flight: 12 }, svc_usd: 0 },
+    { company_id: "c1", month: prev(1), wa_sent: 590, wa_billable: 171, wa_by_cat: { utility: 171, service: 419 }, wa_usd: 4.85, svc: { google_places: 120, ai: 160, flight: 31 }, svc_usd: 0 },
+    { company_id: "c2", month: m0, wa_sent: 66, wa_billable: 27, wa_by_cat: { utility: 27, service: 39 }, wa_usd: 1.21, svc: { google_places: 18, ai: 9 }, svc_usd: 0 },
+  ];
+  const waRates = [["Almanya", "{49}", 0.1365, 0.055], ["Hollanda", "{31}", 0.1597, 0.05], ["Birleşik Krallık", "{44}", 0.0635, 0.022], ["Türkiye", "{90}", 0.0109, 0.0009], ["Diğer", "{}", 0.0604, 0.0077]]
+    .map(([market, prefixes, marketing, utility]) => ({ market, prefixes: prefixes === "{}" ? [] : [prefixes.slice(1, -1)], marketing, utility, authentication: utility, service: utility }));
+  const costRates = [{ service: "google_places", label: "Google yer araması", unit_usd: 0.032, free_monthly: 5000, note: "Ayda 5.000 ücretsiz" }, { service: "ai", label: "Yapay zekâ (ses/metin)", unit_usd: 0, free_monthly: 0 }, { service: "flight", label: "Uçuş sorgusu", unit_usd: 0, free_monthly: 0 }];
+  const fixed = [{ id: "f1", name: "WhatsApp hattı (faturalı)", amount: 350, currency: "TRY", active: true }];
   const summary = (f) => {
     const mine = bill.filter((u) => u.company_id === f.id), cur = mine.find((u) => u.month === m0), past = mine.filter((u) => u.month !== m0);
     const unpaid = past.filter((u) => !u.paid && u.amount > 0), setupDue = f.setup_paid_at ? 0 : f.setup_fee;
     const tDue = unpaid.reduce((a, u) => a + u.amount, 0);
     return { ...f, this_month: { transfers: cur?.transfers ?? 0, amount: cur?.amount ?? 0 }, billed_transfers: mine.reduce((a, u) => a + u.transfers, 0),
       done_all: mine.reduce((a, u) => a + u.transfers, 0), paid_total: (f.setup_paid_at ? f.setup_fee : 0) + past.filter((u) => u.paid).reduce((a, u) => a + u.amount, 0),
-      due: { setup: setupDue, transfers: tDue, months: unpaid.length, total: setupDue + tDue } };
+      due: { setup: setupDue, transfers: tDue, months: unpaid.length, total: setupDue + tDue },
+      cost: (() => { const my = costRows.filter((x) => x.company_id === f.id), cu = my.find((x) => x.month === m0);
+        return { month_usd: cu ? cu.wa_usd + cu.svc_usd : 0, month_msgs: cu?.wa_sent ?? 0, month_billable: cu?.wa_billable ?? 0, total_usd: my.reduce((a, x) => a + x.wa_usd + x.svc_usd, 0), msgs_total: my.reduce((a, x) => a + x.wa_sent, 0) }; })(),
+      net_try: Math.round((f.setup_fee + mine.reduce((a, u) => a + u.amount, 0)) * rates[f.currency] - costRows.filter((x) => x.company_id === f.id).reduce((a, x) => a + x.wa_usd + x.svc_usd, 0) * rates.USD) };
   };
   return {
     async me() { return { name: "Kamer (demo)" }; },
-    async overview() { return { rates, month: m0, companies: firms.map(summary) }; },
+    async overview() { return { rates, month: m0, companies: firms.map(summary), fixed_try: fixed.filter((x) => x.active).reduce((a, x) => a + x.amount * rates[x.currency], 0) }; },
+    async costs() { return { rates, rows: costRows.map((r) => ({ ...r, name: firms.find((f) => f.id === r.company_id).name })), fixed, wa_rates: waRates, cost_rates: costRates, unassigned_this_month: 3 }; },
+    async set_wa_rate(b) { Object.assign(waRates.find((r) => r.market === b.market), { marketing: +b.marketing, utility: +b.utility, authentication: +b.authentication, service: +b.service }); return { ok: true }; },
+    async set_cost_rate(b) { Object.assign(costRates.find((r) => r.service === b.service), { unit_usd: +b.unit_usd, free_monthly: +b.free_monthly }); return { ok: true }; },
+    async fixed_add(b) { fixed.push({ id: "f" + Date.now(), name: b.name, amount: +b.amount, currency: b.currency, active: true }); return { ok: true }; },
+    async fixed_toggle(b) { fixed.find((x) => x.id === b.id).active = b.active; return { ok: true }; },
+    async fixed_remove(b) { fixed.splice(fixed.findIndex((x) => x.id === b.id), 1); return { ok: true }; },
     async usage() { return { rates, rows: bill.map((u) => ({ ...u, name: firms.find((f) => f.id === u.company_id).name })) }; },
     async company(id) {
       const c = firms.find((f) => f.id === id);
       return { company: c, admins: [{ id: "a1", full_name: c.owner, phone: c.owner_phone, is_owner: true, email: "ornek@firma.com", has_login: true }],
         drivers: [{ full_name: "Mehmet Kaya", phone: "905330000001", active: true, in_pool: true, jobs: 12 }], stats: { total: 40, done: 38, open: c.open_jobs },
-        bill: bill.filter((u) => u.company_id === id) };
+        bill: bill.filter((u) => u.company_id === id), costs: costRows.filter((x) => x.company_id === id),
+        by_market: [{ market: "Almanya", n: 14, billable: 9 }, { market: "Birleşik Krallık", n: 30, billable: 21 }, { market: "Türkiye", n: 170, billable: 31 }] };
     },
     async open_account(b) {
       const id = "c" + (firms.length + 1);
@@ -231,7 +252,8 @@ async function realApi() {
     return json;
   }
   const api = { sb };
-  for (const a of ["me", "overview", "usage", "company", "open_account", "add_admin", "create_login", "reset_password", "update_company", "mark_paid", "unmark_paid", "system"]) {
+  for (const a of ["me", "overview", "usage", "company", "open_account", "add_admin", "create_login", "reset_password", "update_company", "mark_paid", "unmark_paid", "system",
+    "costs", "set_wa_rate", "set_cost_rate", "fixed_add", "fixed_toggle", "fixed_remove"]) {
     api[a] = (body) => call(a, typeof body === "string" ? { company_id: body } : body);
   }
   api.session = async () => (await sb.auth.getSession()).data.session;
@@ -284,7 +306,7 @@ $("#tabs").onclick = (e) => {
 
 function render() {
   app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
-  const f = { firms: renderFirms, billing: renderBilling, system: renderSystem }[tab];
+  const f = { firms: renderFirms, billing: renderBilling, costs: renderCosts, system: renderSystem }[tab];
   f().catch((e) => { app.innerHTML = `<p class="empty">⚠️ ${esc(e.message)}</p>`; });
 }
 
@@ -306,13 +328,15 @@ async function renderFirms() {
       <div class="card stat"><div class="k">Aktif firma</div><div class="v">${act.length}</div><div class="s">${real.length - act.length ? `${real.length - act.length} durdurulmuş · ` : ""}${cs.length - real.length ? "demo hariç" : "hepsi gerçek"}</div></div>
       <div class="card stat"><div class="k">${esc(monthName(o.month))} transfer</div><div class="v">${nf(real.reduce((a, c) => a + c.this_month.transfers, 0))}</div><div class="s">tamamlanan · ${sumCur(monthPairs)} (ay sonu fatura)</div></div>
       <div class="card stat"><div class="k">Tahsil edilen (toplam)</div><div class="v">${sumCur(paidPairs)}</div><div class="s">kurulum: ${sumCur(setupPaid)}</div></div>
+      <div class="card stat"><div class="k">${esc(monthName(o.month))} masraf</div><div class="v">${USD4(real.reduce((a, c) => a + c.cost.month_usd, 0))}</div>
+        <div class="s">${nf(real.reduce((a, c) => a + c.cost.month_msgs, 0))} mesaj${R.USD ? ` · ≈ ${TL(real.reduce((a, c) => a + c.cost.month_usd, 0) * R.USD)}` : ""}${o.fixed_try ? ` · sabit ${TL(o.fixed_try)}/ay` : ""}</div></div>
       <div class="card stat"><div class="k">Bekleyen alacak</div><div class="v" style="color:${dueTL > 0 || duePairs.some(([n]) => n > 0) ? "var(--warn)" : "inherit"}">${sumCur(duePairs)}</div>
         <div class="s">${Number.isFinite(dueTL) && dueTL ? `≈ ${TL(dueTL)} · ` : ""}ödenmemiş kurulum + geçmiş aylar</div></div>
     </div>
     ${Object.keys(bySeller).length > 1 || !bySeller["—"] ? `<div class="small muted" style="margin-top:6px">Satışa göre: ${Object.entries(bySeller).map(([k, v]) => `<b>${esc(k)}</b> ${v.n} firma · tahsil ${sumCur(v.pairs)}`).join(" &nbsp;·&nbsp; ")}</div>` : ""}
     <div class="row" style="margin:22px 0 10px"><h2 style="margin:0" class="grow">Firmalar</h2><button class="btn primary" id="newFirm">＋ Yeni firma aç</button></div>
     <div class="card" style="overflow-x:auto"><table class="t"><thead><tr>
-      <th>Firma</th><th class="hide-sm">Yetkili</th><th class="n">Bu ay</th><th class="n">Toplam transfer</th><th>Kurulum</th><th class="n">Transfer başı</th><th class="n">Alacak</th><th class="hide-sm">Satış</th>
+      <th>Firma</th><th class="hide-sm">Yetkili</th><th class="n">Bu ay</th><th class="n">Toplam transfer</th><th>Kurulum</th><th class="n">Transfer başı</th><th class="n">Masraf (bu ay)</th><th class="n">Alacak</th><th class="n hide-sm">Net (toplam)</th><th class="hide-sm">Satış</th>
     </tr></thead><tbody>
     ${cs.map((c) => `<tr class="click" data-id="${c.id}">
       <td><b>${c.name ? esc(c.name) : `<span style="color:var(--warn)">Adsız firma</span>`}</b>
@@ -323,9 +347,11 @@ async function renderFirms() {
       <td class="n">${nf(c.done_all)}</td>
       <td>${c.setup_fee ? `${M(c.setup_fee, c.currency)} ${c.setup_paid_at ? `<span class="chip ok">Ödendi</span>` : `<span class="chip warn">Bekliyor</span>`}` : `<span class="small muted">yok</span>`}</td>
       <td class="n">${M(c.fee_per_transfer, c.currency)}</td>
+      <td class="n">${USD4(c.cost.month_usd)}<div class="small muted">${nf(c.cost.month_msgs)} mesaj · ${nf(c.cost.month_billable)} ücretli</div></td>
       <td class="n">${c.due.total ? `<b style="color:var(--warn)">${M(c.due.total, c.currency)}</b>${c.due.months ? `<div class="small muted">${c.due.months} ay</div>` : ""}` : `<span class="small muted">—</span>`}</td>
+      <td class="n hide-sm">${c.net_try == null ? "—" : `<b style="color:${c.net_try < 0 ? "var(--bad)" : "inherit"}">${TL(c.net_try)}</b>`}<div class="small muted">faturalanan − masraf</div></td>
       <td class="hide-sm">${esc(c.sold_by || "—")}</td>
-    </tr>`).join("") || `<tr><td colspan="8" class="empty">Henüz firma yok.</td></tr>`}
+    </tr>`).join("") || `<tr><td colspan="10" class="empty">Henüz firma yok.</td></tr>`}
     </tbody></table></div>
     <p class="small muted">Transfer: ay içinde tamamlanan (şoförün bıraktığı) işler sayılır; iptal ve taslaklar sayılmaz. Firma panel adresi: <a href="${PANEL_URL}" target="_blank">${esc(PANEL_URL)}</a></p>`;
   $("#newFirm").onclick = newFirm;
@@ -411,6 +437,15 @@ async function firmDetail(id) {
       <tr><td><b>Toplam</b></td><td class="n"><b>${(d.bill || []).reduce((a, u) => a + u.transfers, 0)}</b></td>
         <td class="n"><b>${M(c.setup_fee + (d.bill || []).reduce((a, u) => a + u.amount, 0), c.currency)}</b></td><td colspan="2"></td></tr>
     </tbody></table></div>
+
+    <h2>Masraflar</h2>
+    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Ay</th><th class="n">Mesaj</th><th class="n">Ücretli</th><th class="n">WhatsApp</th><th class="n hide-sm">Servisler</th><th class="n">Toplam</th></tr></thead><tbody>
+      ${(d.costs || []).map((k) => `<tr><td>${esc(monthName(String(k.month).slice(0, 10)))}</td><td class="n">${nf(k.wa_sent)}</td><td class="n">${nf(k.wa_billable)}</td>
+        <td class="n">${USD4(k.wa_usd)}</td>
+        <td class="n hide-sm"><span class="small muted">${Object.entries(k.svc || {}).map(([sv, n]) => `${{ google_places: "Google", ai: "Yapay zekâ", flight: "Uçuş" }[sv] || sv} ${n}`).join(" · ") || "—"}</span>${k.svc_usd ? `<br>${USD4(k.svc_usd)}` : ""}</td>
+        <td class="n"><b>${USD4(k.wa_usd + k.svc_usd)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="empty">Henüz masraf yok.</td></tr>`}
+    </tbody></table></div>
+    ${(d.by_market || []).length ? `<p class="small muted">Bu ay mesajların gittiği ülkeler: ${d.by_market.map((m) => `${esc(m.market)} ${m.n} (${m.billable} ücretli)`).join(" · ")}</p>` : ""}
 
     <h2>Yöneticiler</h2>
     <div class="card">${d.admins.map((a) => `<div class="pad row" style="border-bottom:1px solid var(--line)">
@@ -542,6 +577,78 @@ async function renderBilling() {
     const [cid, m] = b.dataset.unpay.split("|");
     if (!confirm(`${monthName(m)} ödemesi geri alınsın mı?`)) return;
     try { await api.unmark_paid({ company_id: cid, month: m }); renderBilling(); } catch (er) { toast(er.message); }
+  });
+}
+
+// ═════════════ Masraflar ═════════════
+async function renderCosts() {
+  const k = await api.costs({ months: 6 });
+  const R = k.rates || {};
+  const months = [...new Set(k.rows.map((r) => String(r.month).slice(0, 10)))];
+  const fixedTL = k.fixed.filter((x) => x.active).reduce((a, x) => a + x.amount * (R[x.currency] ?? NaN), 0);
+  const svcName = { google_places: "Google", ai: "Yapay zekâ", flight: "Uçuş" };
+  app.innerHTML = `<p class="muted" style="margin-top:16px">WhatsApp masrafı: Meta, iletilen her ücretli mesaj için alıcının ülkesine göre ücret alır. Yolcuya/şoföre giden bildirim şablonları "utility", 24 saat içinde yazışmaya verilen cevaplar genelde ücretsizdir. Hangi mesajın ücretli olduğunu Meta'nın kendi bildirimi belirler; tutar aşağıdaki fiyat tablosundan hesaplanır.
+    ${k.unassigned_this_month ? `<br><span class="small">Bu ay ${k.unassigned_this_month} mesaj firmaya işaretlenmeden gitti (ör. firma seçimi soruları); bunlar numaradan firmaya bağlanır.</span>` : ""}</p>
+    ${months.map((m) => {
+      const rows = k.rows.filter((r) => String(r.month).slice(0, 10) === m && (r.wa_sent || Object.keys(r.svc || {}).length));
+      const tot = rows.reduce((a, r) => a + r.wa_usd + r.svc_usd, 0);
+      return `<h2>${esc(monthName(m))}</h2>
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Firma</th><th class="n">Mesaj</th><th class="n">Ücretli</th><th class="n">WhatsApp</th><th class="n hide-sm">Servis kullanımı</th><th class="n">Toplam</th><th class="n hide-sm">≈ TL</th></tr></thead><tbody>
+        ${rows.map((r) => `<tr><td>${esc(r.name || "Adsız firma")}${r.is_demo ? ` <span class="chip mute">Demo</span>` : ""}</td><td class="n">${nf(r.wa_sent)}</td><td class="n">${nf(r.wa_billable)}</td><td class="n">${USD4(r.wa_usd)}</td>
+          <td class="n hide-sm small muted">${Object.entries(r.svc || {}).map(([sv, n]) => `${svcName[sv] || sv} ${n}`).join(" · ") || "—"}${r.svc_usd ? ` · ${USD4(r.svc_usd)}` : ""}</td>
+          <td class="n"><b>${USD4(r.wa_usd + r.svc_usd)}</b></td><td class="n hide-sm">${R.USD ? TL((r.wa_usd + r.svc_usd) * R.USD) : "—"}</td></tr>`).join("")
+          || `<tr><td colspan="7" class="empty">Bu ay masraf yok.</td></tr>`}
+        ${rows.length ? `<tr><td><b>Toplam</b></td><td class="n"><b>${nf(rows.reduce((a, r) => a + r.wa_sent, 0))}</b></td><td class="n"><b>${nf(rows.reduce((a, r) => a + r.wa_billable, 0))}</b></td><td></td><td class="hide-sm"></td>
+          <td class="n"><b>${USD4(tot)}</b></td><td class="n hide-sm"><b>${R.USD ? TL(tot * R.USD) : "—"}</b></td></tr>` : ""}
+      </tbody></table></div>`;
+    }).join("")}
+
+    <h2>Sabit giderler <span class="small muted" style="font-weight:400">(aylık · toplam ${Number.isFinite(fixedTL) ? TL(fixedTL) : "—"})</span></h2>
+    <div class="card">${k.fixed.map((x) => `<div class="pad row" style="border-bottom:1px solid var(--line)">
+        <div class="grow"><b>${esc(x.name)}</b> ${x.active ? "" : `<span class="chip mute">Kapalı</span>`}<div class="small muted">${M(x.amount, x.currency)} / ay</div></div>
+        <button class="btn sm" data-fx-toggle="${x.id}" data-on="${x.active ? 0 : 1}">${x.active ? "Kapat" : "Aç"}</button>
+        <button class="btn sm danger" data-fx-del="${x.id}">Sil</button></div>`).join("") || `<div class="pad small muted">Henüz sabit gider yok (ör. WhatsApp hattı faturası, alan adı, ücretli sunucu).</div>`}
+      <form id="fxF" class="pad row" style="gap:8px;flex-wrap:wrap">
+        <input name="name" placeholder="Gider adı (ör. WhatsApp hattı)" required style="flex:2;min-width:180px">
+        <input name="amount" type="number" min="0" step="0.01" placeholder="Tutar" required style="flex:1;min-width:90px">
+        <select name="currency" style="width:auto"><option>TRY</option><option>EUR</option><option>USD</option></select>
+        <button class="btn primary">Ekle</button></form></div>
+
+    <h2>Servis birim fiyatları</h2>
+    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Servis</th><th class="n">Birim ($)</th><th class="n">Aylık ücretsiz</th><th class="hide-sm">Not</th><th></th></tr></thead><tbody>
+      ${k.cost_rates.map((c) => `<tr><td>${esc(c.label)}</td>
+        <td class="n"><input data-cr-u="${c.service}" type="number" min="0" step="0.001" value="${c.unit_usd}" style="width:90px;text-align:right"></td>
+        <td class="n"><input data-cr-f="${c.service}" type="number" min="0" step="1" value="${c.free_monthly}" style="width:90px;text-align:right"></td>
+        <td class="hide-sm small muted">${esc(c.note || "")}</td><td class="n"><button class="btn sm" data-cr-save="${c.service}">Kaydet</button></td></tr>`).join("")}
+    </tbody></table></div>
+
+    <h2>WhatsApp fiyat tablosu <span class="small muted" style="font-weight:400">(USD / iletilen mesaj · Meta, 1 Ekim 2026)</span></h2>
+    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Pazar</th><th class="hide-sm">Ülke kodları</th><th class="n">Utility</th><th class="n">Marketing</th><th class="n">Authentication</th><th class="n">Service</th><th></th></tr></thead><tbody>
+      ${k.wa_rates.map((r, i) => `<tr><td>${esc(r.market)}</td><td class="hide-sm small muted">${r.prefixes.length ? r.prefixes.map((p) => "+" + p).join(" ") : "diğer tümü"}</td>
+        ${["utility", "marketing", "authentication", "service"].map((f) => `<td class="n"><input data-wr="${i}" data-f="${f}" type="number" min="0" step="0.0001" value="${r[f]}" style="width:104px;text-align:right"></td>`).join("")}
+        <td class="n"><button class="btn sm" data-wr-save="${i}">Kaydet</button></td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="small muted">Meta fiyatları değiştirirse (genelde 1 Ocak / 1 Nisan / 1 Temmuz / 1 Ekim) bu tabloyu güncelleyin. Geçmiş aylar da güncel fiyatla yeniden hesaplanır.</p>`;
+
+  $("#fxF").onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api.fixed_add(Object.fromEntries(new FormData(e.target))); toast("Eklendi"); renderCosts(); } catch (er) { toast(er.message); }
+  };
+  app.querySelectorAll("[data-fx-toggle]").forEach((b) => b.onclick = async () => {
+    try { await api.fixed_toggle({ id: b.dataset.fxToggle, active: b.dataset.on === "1" }); renderCosts(); } catch (er) { toast(er.message); }
+  });
+  app.querySelectorAll("[data-fx-del]").forEach((b) => b.onclick = async () => {
+    if (!confirm("Bu sabit gider silinsin mi?")) return;
+    try { await api.fixed_remove({ id: b.dataset.fxDel }); renderCosts(); } catch (er) { toast(er.message); }
+  });
+  app.querySelectorAll("[data-cr-save]").forEach((b) => b.onclick = async () => {
+    const sv = b.dataset.crSave;
+    try { await api.set_cost_rate({ service: sv, unit_usd: $(`[data-cr-u="${sv}"]`).value, free_monthly: $(`[data-cr-f="${sv}"]`).value }); toast("Kaydedildi"); renderCosts(); } catch (er) { toast(er.message); }
+  });
+  app.querySelectorAll("[data-wr-save]").forEach((b) => b.onclick = async () => {
+    const i = b.dataset.wrSave, r = k.wa_rates[i];
+    const v = Object.fromEntries([...app.querySelectorAll(`[data-wr="${i}"]`)].map((x) => [x.dataset.f, x.value]));
+    try { await api.set_wa_rate({ market: r.market, ...v }); toast(`${r.market} fiyatları kaydedildi`); renderCosts(); } catch (er) { toast(er.message); }
   });
 }
 
