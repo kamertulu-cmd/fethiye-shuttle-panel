@@ -73,6 +73,8 @@
   .res .route .arrow { color: var(--muted); font-weight: 400; margin: 0 4px; }
   .res .meta { font-size: 14px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 12px; }
   [hidden] { display: none !important; }
+  #meBtn { white-space: nowrap; font-size: 13.5px; }
+  @media (max-width: 1023px) { #meBtn .rl { display: none; } }
   .fl-chip { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; white-space: nowrap; background: var(--info-soft); color: var(--info); }
   .fl-chip.late { background: var(--bad-soft); color: var(--bad); } .fl-chip.early { background: var(--warn-soft); color: var(--warn); }
   .km-box { font-size: 13px; color: var(--muted); padding: 6px 2px 0; } .km-box b { color: var(--ink); }
@@ -261,12 +263,14 @@
     <button data-tab="drivers">Şoförler</button>
     <button data-tab="activity">Hareketler</button>
     <button data-tab="summary">Özet</button>
+    <button data-tab="settings">Ayarlar</button>
     <button data-tab="new" class="new">+ Yeni iş</button>
   </nav>
   <div id="viewSwitch" class="vs" role="tablist" aria-label="Görünüm">
     <button data-v="list">Liste</button><button data-v="ops">Operasyon</button><button data-v="board">Pano</button>
   </div>
   <select id="coSwitch" hidden title="Firma" style="width:auto;max-width:46vw;margin-left:auto;padding:6px 8px;font-size:13px"></select>
+  <button class="link-btn" id="meBtn" hidden title="Hesabım"></button>
   <button class="link-btn" id="logout" hidden>Çıkış</button>
 </header>
 <main class="wrap" id="app"></main>
@@ -296,6 +300,7 @@ const balText = (b) => { const p = ["TRY", "GBP", "EUR", "USD"].filter((c) => Ma
 const balOf = (row) => ({ TRY: Number(row?.balance || 0), GBP: Number(row?.balance_gbp || 0), EUR: Number(row?.balance_eur || 0), USD: Number(row?.balance_usd || 0) });
 const sumBal = (list) => list.reduce((a, b) => { for (const c in b) a[c] = (a[c] || 0) + b[c]; return a; }, {});
 const fee = (r) => money(r.driver_fee, r.driver_fee_currency || "TRY");
+const agencyName = (r) => r.agency?.name || "Klinik";
 /** Müşteri fiyatı ve kâr (şoföre gösterilmez) */
 const priceText = (r) => {
   if (r.customer_price == null) return "";
@@ -461,7 +466,19 @@ const demoPassengers = [
   { id: "ps3", full_name: "Sarah Johnson", phone: "447700900123", nationality: "GB", lang: null, note: "Refakatçi: eşi" },
   { id: "ps4", full_name: "Elena Petrova", phone: "79161234567", nationality: "RU", lang: null, note: null },
 ];
-const ME = { name: "İnan" };
+const ME = { name: "İnan", role: "yonetici" };
+// Demo'da rol denemesi: index.html?rol=operasyon
+if (DEMO) { const q = new URLSearchParams(location.search).get("rol"); if (["yonetici", "operasyon", "muhasebe"].includes(q)) ME.role = q; }
+const ROLE_TR = { yonetici: "Yönetici", operasyon: "Operasyon", muhasebe: "Muhasebe" };
+const ROLE_INFO = { yonetici: "Her şeyi görür; kullanıcı, klinik ve ayarları yönetir.", operasyon: "İş girer, şoför atar, şoför ve yolcu düzenler. Para, cari ve özet görmez.",
+  muhasebe: "Cari, şoför ödemeleri, özet ve müşteri fiyatlarını görür. İş giremez, şoför atayamaz." };
+/** Rol yetkileri: ops = iş/şoför yönetimi, money = para ekranları, boss = kullanıcılar/klinikler/ayarlar */
+const CAN = {
+  get ops() { return ME.role === "yonetici" || ME.role === "operasyon"; },
+  get money() { return ME.role === "yonetici" || ME.role === "muhasebe"; },
+  get boss() { return ME.role === "yonetici"; },
+};
+const tabAllowed = (t) => (t === "new" ? CAN.ops : t === "summary" ? CAN.money : t === "settings" ? CAN.boss : true);
 /** Ayrılma eki (sunucudaki ablative ile aynı kural): İnan'dan, Kamer'den, Ahmet'ten */
 function ablative(w) {
   w = String(w || "").trim(); if (!w) return w;
@@ -470,6 +487,11 @@ function ablative(w) {
 }
 function demoApi() {
   const now = new Date(), t = todayLocal();
+  const demoAgencies = [{ id: "a1", name: "Medi Klinik", token: "0".repeat(32), active: true, show_ledger: true }, { id: "a2", name: "Dentgroup", token: "1".repeat(32), active: true, show_ledger: false }];
+  const demoUsers = [{ id: "me", full_name: "İnan", phone: "905321112233", role: "yonetici", is_owner: true, me: true, has_login: true, email: "inan@ornek.com" },
+    { id: "u2", full_name: "Selin Ops", phone: "905321112244", role: "operasyon", is_owner: false, me: false, has_login: true, email: "selin@ornek.com" },
+    { id: "u3", full_name: "Murat Muhasebe", phone: "905321112255", role: "muhasebe", is_owner: false, me: false, has_login: true, email: "murat@ornek.com" }];
+  const demoClinicUsers = [{ id: "k1", agency_id: "a1", full_name: "Elif Hemşire", email: "elif@mediklinik.com", active: true, last_login: new Date(Date.now() - 3600e3).toISOString() }];
   const at = (dayOff, hm) => localToIso(addDays(t, dayOff), hm);
   const drivers = [
     { id: "d1", full_name: "Mehmet Kaya", phone: "905330000001", plate: "48 ABC 101", in_pool: true, active: true },
@@ -567,7 +589,20 @@ function demoApi() {
     },
     async company() { return { ...demoCompany }; },
     async demoReset() { return { ok: true, count: 0 }; },
-    async agencies() { return []; }, async addAgency(name) { return { id: "x", name, token: "0".repeat(32), active: true }; }, async setAgency() {},
+    async agencies() { return demoAgencies; },
+    async addAgency(name) { const a = { id: "a" + (demoAgencies.length + 1), name, token: "0".repeat(32), active: true, show_ledger: false }; demoAgencies.push(a); return a; },
+    async setAgency(id, active) { demoAgencies.find((a) => a.id === id).active = active; },
+    async setAgencyLedger(id, v) { demoAgencies.find((a) => a.id === id).show_ledger = v; },
+    async users() { return demoUsers; },
+    async userAdd(u) { demoUsers.push({ id: "u" + Date.now(), ...u, has_login: true }); return { ok: true, email: u.email, password: "Demo1234abcd" }; },
+    async userRole(id, role) { demoUsers.find((u) => u.id === id).role = role; },
+    async userRemove(id) { demoUsers.splice(demoUsers.findIndex((u) => u.id === id), 1); },
+    async userReset(id) { const u = demoUsers.find((x) => x.id === id); return { ok: true, email: u.email, password: "Demo5678efgh" }; },
+    async clinicUsers() { return demoClinicUsers; },
+    async clinicUserAdd(agency_id, full_name, email) { demoClinicUsers.push({ id: "k" + Date.now(), agency_id, full_name, email, active: true, last_login: null }); return { ok: true, email, password: "Klinik2468abcd" }; },
+    async clinicUserRemove(id) { demoClinicUsers.splice(demoClinicUsers.findIndex((u) => u.id === id), 1); },
+    async clinicUserReset(id) { const u = demoClinicUsers.find((x) => x.id === id); return { ok: true, email: u.email, password: "Klinik1357efgh" }; },
+    async clinicUserActive(id, active) { demoClinicUsers.find((u) => u.id === id).active = active; },
     async demoFlight() { return { ok: true, warnings: [] }; },
     async linked() { return []; },
     async setCompany(id, name) { demoCompany.name = name; },
@@ -628,12 +663,17 @@ async function realApi() {
     async session() {
       const { data: { session } } = await sb.auth.getSession();
       if (!session) return null;
-      const [a] = must(await sb.from("admins").select("id, full_name").eq("auth_user_id", session.user.id));
+      const [a] = must(await sb.from("admins").select("id, full_name, role").eq("auth_user_id", session.user.id));
       if (!a) {
+        // Klinik kullanıcısı yanlışlıkla yönetim paneline girdiyse klinik paneline
+        const k = await fetch(`${CFG.supabaseUrl}/functions/v1/shuttle/klinik`, { method: "POST",
+          headers: { Authorization: `Bearer ${session.access_token}`, apikey: CFG.supabaseAnonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "me" }) }).catch(() => null);
+        if (k?.ok) { location.replace("klinik.html"); return new Promise(() => {}); }
         const [c] = (await sb.from("companies").select("active")).data || [];
         throw new Error(c && !c.active ? "Firmanızın hesabı şu an durdurulmuş. Bilgi için sistem yöneticisiyle görüşün." : "Bu kullanıcı yönetici olarak tanımlı değil.");
       }
-      adminId = a.id; ME.name = a.full_name;
+      adminId = a.id; ME.name = a.full_name; ME.role = a.role || "yonetici";
       return { email: session.user.email };
     },
     async login(email, password) { must(await sb.auth.signInWithPassword({ email, password })); },
@@ -642,7 +682,7 @@ async function realApi() {
     async switchCompany(id) { must(await sb.rpc("set_active_company", { p_company: id })); },
     async logout() { await sb.auth.signOut(); },
     async reservations(from, to) {
-      return must(await sb.from("reservations").select("*, driver:drivers!reservations_driver_id_fkey(id, full_name, phone)")
+      return must(await sb.from("reservations").select("*, driver:drivers!reservations_driver_id_fkey(id, full_name, phone), agency:agencies(name)")
         .gte("pickup_at", from).lt("pickup_at", to).order("pickup_at"));
     },
     async drivers() {
@@ -658,9 +698,20 @@ async function realApi() {
     },
     async assign(id, driverId) { return fn({ action: "assign", id, driver_id: driverId }); },
     async demoReset() { return fn({ action: "demo_reset" }); },
-    async agencies() { return must(await sb.from("agencies").select("id, name, token, active, created_at").order("created_at")); },
-    async addAgency(name) { return must(await sb.from("agencies").insert({ name }).select("id, name, token, active, created_at").single()); },
+    async agencies() { return must(await sb.from("agencies").select("id, name, token, active, show_ledger, created_at").order("created_at")); },
+    async addAgency(name) { return must(await sb.from("agencies").insert({ name }).select("id, name, token, active, show_ledger, created_at").single()); },
     async setAgency(id, active) { return must(await sb.from("agencies").update({ active }).eq("id", id)); },
+    async setAgencyLedger(id, show_ledger) { return must(await sb.from("agencies").update({ show_ledger }).eq("id", id)); },
+    async users() { return (await fn({ action: "users" })).users; },
+    async userAdd(u) { return fn({ action: "user_add", ...u }); },
+    async userRole(id, role) { return fn({ action: "user_role", id, role }); },
+    async userRemove(id) { return fn({ action: "user_remove", id }); },
+    async userReset(id, email) { return fn({ action: "user_reset", id, email }); },
+    async clinicUsers() { return (await fn({ action: "clinic_users" })).users; },
+    async clinicUserAdd(agency_id, full_name, email) { return fn({ action: "clinic_user_add", agency_id, full_name, email }); },
+    async clinicUserRemove(id) { return fn({ action: "clinic_user_remove", id }); },
+    async clinicUserReset(id) { return fn({ action: "clinic_user_reset", id }); },
+    async clinicUserActive(id, active) { return fn({ action: "clinic_user_active", id, active }); },
     async demoFlight(id, min) { return fn({ action: "demo_flight", id, min }); },
     async linked(r) {
       const ors = [`return_of.eq.${r.id}`]; if (r.return_of) ors.push(`id.eq.${r.return_of}`);
@@ -735,8 +786,35 @@ async function boot() {
   if (!s) return showLogin();
   $("#top").hidden = false; $("#tabs").hidden = false; $("#logout").hidden = DEMO;
   await setupCompanySwitch();
+  applyRole();
   go(state.tab);
 }
+
+/** Role göre menü: operasyon Özet'i, muhasebe Yeni iş'i görmez; Ayarlar yalnız yöneticide */
+function applyRole() {
+  document.querySelectorAll('[data-tab="new"]').forEach((b) => (b.hidden = !CAN.ops));
+  document.querySelectorAll('[data-tab="summary"]').forEach((b) => (b.hidden = !CAN.money));
+  document.querySelectorAll('[data-tab="settings"]').forEach((b) => (b.hidden = !CAN.boss));
+  const me = $("#meBtn");
+  me.hidden = false;
+  me.innerHTML = `👤 ${esc((ME.name || "").split(/\s+/)[0])}<span class="rl"> · ${esc(ROLE_TR[ME.role] || ME.role)}</span>`;
+  if (!tabAllowed(state.tab)) state.tab = "list";
+}
+$("#meBtn").onclick = () => sheet(`
+  <h2 style="margin-top:8px">${esc(ME.name)}</h2>
+  <p class="muted" style="margin:-4px 0 12px"><b>${esc(ROLE_TR[ME.role] || ME.role)}</b> · ${esc(ROLE_INFO[ME.role] || "")}</p>
+  <form id="pwF" style="display:flex;flex-direction:column;gap:10px">
+    <b style="font-size:15px">🔑 Şifre değiştir</b>
+    <label class="fl"><span>Yeni şifre (en az 8 karakter)</span><input type="password" name="a" minlength="8" required autocomplete="new-password"></label>
+    <label class="fl"><span>Yeni şifre (tekrar)</span><input type="password" name="b" minlength="8" required autocomplete="new-password"></label>
+    <button class="btn primary block">Kaydet</button></form>`, (el, close) => {
+  $("#pwF", el).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.a.value !== f.b.value) return toast("Şifreler aynı değil");
+    try { await api.changePassword(f.a.value); toast("Şifre değiştirildi"); close(); } catch (err) { toast(err.message); }
+  };
+});
 
 /** Kişi birden fazla firmanın yöneticisiyse üstte firma seçici: seçilen firmanın kayıtları görünür */
 async function setupCompanySwitch() {
@@ -746,7 +824,7 @@ async function setupCompanySwitch() {
   if (sel.hidden) return;
   sel.innerHTML = list.map((c) => `<option value="${c.id}" ${c.current ? "selected" : ""} ${c.active ? "" : "disabled"}>🏢 ${esc(c.name || "Adsız firma")}${c.active ? "" : " (durduruldu)"}</option>`).join("");
   sel.onchange = async () => {
-    try { await api.switchCompany(sel.value); await api.session(); toast(`🏢 ${sel.selectedOptions[0].textContent.replace("🏢 ", "")}`); go(state.tab); }
+    try { await api.switchCompany(sel.value); await api.session(); applyRole(); toast(`🏢 ${sel.selectedOptions[0].textContent.replace("🏢 ", "")}`); go(state.tab); }
     catch (e) { toast(e.message); }
   };
 }
@@ -773,6 +851,7 @@ function showLogin(error) {
 }
 
 function go(tab) {
+  if (!tabAllowed(tab)) tab = "list";
   state.tab = tab;
   clearInterval(refreshTimer); refreshTimer = null;
   document.querySelectorAll("nav.tabs button, #topNav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
@@ -783,7 +862,7 @@ function go(tab) {
   app.classList.toggle("wide", tab === "list" && view !== "list");
   window.scrollTo(0, 0);
   if (tab === "list") return ({ list: renderList, ops: renderOps, board: renderBoard })[view]();
-  ({ new: renderNew, passengers: renderPassengers, drivers: renderDrivers, activity: renderActivity, summary: renderSummary })[tab]();
+  ({ new: renderNew, passengers: renderPassengers, drivers: renderDrivers, activity: renderActivity, summary: renderSummary, settings: renderSettings })[tab]();
 }
 document.querySelectorAll("nav.tabs button, #topNav button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
 document.querySelectorAll("#viewSwitch button").forEach((b) => (b.onclick = () => {
@@ -816,7 +895,7 @@ async function renderList() {
   try { rows = await api.reservations(localToIso(a, "00:00"), localToIso(b, "00:00")); }
   catch (e) { $("#lst").innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return; }
   if (state.range === "past") rows.reverse();
-  if (!rows.length) { $("#lst").innerHTML = `<p class="empty">Bu aralıkta transfer yok.<br><br><button class="btn primary" id="toNew">＋ Yeni rezervasyon</button></p>`; $("#toNew").onclick = () => go("new"); return; }
+  if (!rows.length) { $("#lst").innerHTML = `<p class="empty">Bu aralıkta transfer yok.${CAN.ops ? `<br><br><button class="btn primary" id="toNew">＋ Yeni rezervasyon</button>` : ""}</p>`; const tn = $("#toNew"); if (tn) tn.onclick = () => go("new"); return; }
   let html = "", lastDay = "";
   for (const r of rows) {
     const { date, time } = localParts(r.pickup_at);
@@ -830,7 +909,8 @@ async function renderList() {
             <span class="chip st-${r.status}">${STATUS[r.status]}</span>
             <span>👤 ${esc(r.customer_name)}${r.passenger_count ? ` · ${r.passenger_count} kişi` : ""}</span>
             <span>🚐 ${esc(r.driver?.full_name || (r.status === "bekliyor" ? "Havuzda bekliyor" : "—"))}</span>
-            <span>💰 ${fee(r)}${r.customer_price != null ? ` · 💵 ${money(r.customer_price, r.customer_currency)}` : ""}</span>
+            <span>💰 ${fee(r)}${CAN.money && r.customer_price != null ? ` · 💵 ${money(r.customer_price, r.customer_currency)}` : ""}</span>
+            ${r.agency_id ? `<span>🏥 ${esc(agencyName(r))}</span>` : ""}
             ${r.distance_km != null ? `<span>🛣️ ${kmText(r)}</span>` : ""}
             ${flightChip(r)}
           </div>
@@ -1019,23 +1099,23 @@ async function renderBoard() {
     <div class="ops-h">
       <div class="seg" style="margin:0;width:auto">${[["today", "Bugün"], ["tomorrow", "Yarın"], ["week", "7 gün"]]
         .map(([k, l]) => `<button data-r="${k}" class="${state.boardRange === k ? "on" : ""}" style="padding:6px 14px">${l}</button>`).join("")}</div>
-      <span class="muted">Şoförü bir işin üstüne sürükleyip bırak: iş ona atanır, WhatsApp'tan bildirilir.</span>
-      <button class="btn primary" id="quickNew" style="margin-left:auto">+ Hızlı iş</button>
+      <span class="muted">${CAN.ops ? "Şoförü bir işin üstüne sürükleyip bırak: iş ona atanır, WhatsApp'tan bildirilir." : "İşlerin durumu (sadece görüntüleme)."}</span>
+      ${CAN.ops ? `<button class="btn primary" id="quickNew" style="margin-left:auto">+ Hızlı iş</button>` : ""}
     </div>
     <div class="pool"><b style="font-size:14px">Şoförler</b>
-      ${active.map((d) => `<div class="dchip" draggable="true" data-drv="${esc(d.id)}" title="Sürükle"><span class="av">${esc(initials(d.full_name))}</span>${esc(d.full_name)}<small>· ${load(d) ? `${load(d)} iş` : "boşta"}</small></div>`).join("") || '<span class="muted">Aktif şoför yok</span>'}
+      ${active.map((d) => `<div class="dchip" draggable="${CAN.ops}" data-drv="${esc(d.id)}" title="Sürükle"><span class="av">${esc(initials(d.full_name))}</span>${esc(d.full_name)}<small>· ${load(d) ? `${load(d)} iş` : "boşta"}</small></div>`).join("") || '<span class="muted">Aktif şoför yok</span>'}
     </div>
     <div class="board">${cols.map(([title, list]) => `
       <section class="col"><h3>${title}<span class="n">${list.length}</span></h3>${list.map(card).join("") || '<p class="muted" style="font-size:13px;margin:4px">—</p>'}</section>`).join("")}
     </div>`;
   app.querySelectorAll(".seg button").forEach((x) => (x.onclick = () => { state.boardRange = x.dataset.r; renderBoard(); }));
-  $("#quickNew").onclick = () => quickJob();
+  if ($("#quickNew")) $("#quickNew").onclick = () => quickJob();
   const byId = new Map(rows.map((r) => [r.id, r]));
   app.querySelectorAll(".bcard").forEach((el) => {
     el.onclick = () => openReservation(byId.get(el.dataset.id));
     el.onkeydown = (e) => { if (e.key === "Enter") openReservation(byId.get(el.dataset.id)); };
   });
-  const drops = [...app.querySelectorAll(".bcard[data-drop]")];
+  const drops = CAN.ops ? [...app.querySelectorAll(".bcard[data-drop]")] : [];
   app.querySelectorAll(".dchip").forEach((ch) => {
     ch.ondragstart = (e) => { e.dataTransfer.setData("text/plain", ch.dataset.drv); e.dataTransfer.effectAllowed = "move"; ch.classList.add("dragging"); drops.forEach((d) => d.classList.add("drop-ok")); };
     ch.ondragend = () => { ch.classList.remove("dragging"); drops.forEach((d) => d.classList.remove("drop-ok", "drop-on")); };
@@ -1086,11 +1166,12 @@ async function openReservation(r) {
       ${r.track_token ? `<dt>Canlı takip</dt><dd><a href="${esc(new URL("takip.html?t=" + r.track_token, location.href).href)}" target="_blank" rel="noopener">📍 Yolcunun gördüğü harita ↗</a>
         <small class="muted">${r.loc_at ? `son konum ${esc(localParts(r.loc_at).time)}` : "şoför henüz konum paylaşmadı"}${r.track_sent_at ? " · yolcuya link gitti" : ""}</small></dd>` : ""}
       <dt>Hak ediş</dt><dd><b>${fee(r)}</b></dd>
-      <dt>Müşteri fiyatı</dt><dd>${priceText(r) || '<span class="muted">girilmedi</span>'}</dd>
+      ${CAN.money ? `<dt>Müşteri fiyatı</dt><dd>${priceText(r) || '<span class="muted">girilmedi</span>'}</dd>` : ""}
+      ${r.agency_id ? `<dt>Klinik</dt><dd>🏥 ${esc(agencyName(r))}</dd>` : ""}
       <dt>Şoför</dt><dd>${esc(r.driver?.full_name || "—")}${r.passenger_notified_at ? ' <small class="muted">· yolcuya şoför bilgisi gitti</small>' : ""}</dd>
-      <dt>Kaynak</dt><dd>${{ panel: "Panel", whatsapp_ses: "WhatsApp sesli mesaj", whatsapp_yazi: "WhatsApp yazı" }[r.source] || r.source}</dd>
+      <dt>Kaynak</dt><dd>${{ panel: "Panel", whatsapp_ses: "WhatsApp sesli mesaj", whatsapp_yazi: "WhatsApp yazı", ajans: "Klinik talebi" }[r.source] || r.source}</dd>
     </dl>
-    ${open ? `
+    ${open && CAN.ops ? `
     <div class="actions">
       <label class="fl"><span>${r.driver_id ? "Şoförü değiştir" : "Şoför ata"}</span>
         <select id="asg"><option value="">Seçin…</option>
@@ -1123,7 +1204,7 @@ async function openReservation(r) {
     }).join("")}</div>` : ""}
   `, (el, close) => {
     const tp = $("#toPas", el); if (tp) tp.onclick = (e) => { e.preventDefault(); close(); openPassenger(pas); };
-    if (!open) return;
+    if (!open || !CAN.ops) return;
     el.querySelectorAll("[data-fl]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
       try {
@@ -1199,7 +1280,7 @@ async function renderNew() {
         <label class="fl ${feeMode === "none" ? "" : "req"}" ${feeMode === "none" ? 'style="display:none"' : ""}><span>Şoför hak edişi${feeMode === "km" ? ` <small>(km × ${esc(String(co.km_rate || 0))} ${CUR[co.fee_currency] || "TL"})</small>` : ""}</span><span style="display:flex;gap:6px"><input name="driver_fee" type="number" min="0" step="1" inputmode="decimal" ${feeMode === "none" ? 'value="0"' : "required"} style="flex:1">
           <select name="driver_fee_currency" style="width:84px"><option value="TRY">TL</option><option value="GBP">£</option><option value="EUR">€</option><option value="USD">$</option></select></span></label>
       </div>
-      <div class="row2">
+      <div class="row2" ${CAN.money ? "" : 'style="display:none"'}>
         <label class="fl"><span>Müşteri fiyatı <small>(şoföre gitmez)</small></span><input name="customer_price" type="number" min="0" step="1" inputmode="decimal" placeholder="Kâr için"></label>
         <label class="fl"><span>Para birimi</span><select name="customer_currency">
           <option value="TRY">TL</option><option value="EUR">€ Euro</option><option value="GBP">£ Sterlin</option><option value="USD">$ Dolar</option>
@@ -1442,7 +1523,7 @@ async function renderPassengers() {
   app.innerHTML = `
     <div class="card" style="padding:10px 12px;margin-bottom:10px;display:flex;gap:8px">
       <input id="pSearch" placeholder="Ad, telefon veya ülke ara" style="flex:1" value="${esc(state.pq || "")}">
-      <button class="btn primary" id="addP">＋ Yolcu</button>
+      ${CAN.ops ? `<button class="btn primary" id="addP">＋ Yolcu</button>` : ""}
     </div>
     <div id="pList"></div>`;
   const draw = () => {
@@ -1461,7 +1542,7 @@ async function renderPassengers() {
   };
   draw();
   $("#pSearch").oninput = (e) => { state.pq = e.target.value; draw(); };
-  $("#addP").onclick = () => editPassenger(null);
+  if ($("#addP")) $("#addP").onclick = () => editPassenger(null);
 }
 
 async function openPassenger(p) {
@@ -1475,10 +1556,10 @@ async function openPassenger(p) {
       ${p.email ? `<dt>E-posta</dt><dd>${esc(p.email)}</dd>` : ""}
       ${p.note ? `<dt>Not</dt><dd>${esc(p.note)}</dd>` : ""}
     </dl>
-    <div class="actions">
+    ${CAN.ops ? `<div class="actions">
       <button class="btn primary" id="pNew">＋ Bu yolcuya transfer aç</button>
       <button class="btn" id="pEdit">Bilgileri düzenle</button>
-    </div>
+    </div>` : ""}
     <h3 style="margin:18px 0 6px;font-size:15px">Transferleri (${jobs.length})</h3>
     ${jobs.length ? jobs.map((r) => { const { date, time } = localParts(r.pickup_at); return `
       <div class="card res" data-id="${r.id}" tabindex="0" style="margin-bottom:8px">
@@ -1487,8 +1568,10 @@ async function openPassenger(p) {
           <div class="meta"><span class="chip st-${r.status}">${STATUS[r.status]}</span><span>🚐 ${esc(r.driver?.full_name || "—")}</span>${flightChip(r)}</div></div>
       </div>`; }).join("") : `<p class="muted">Henüz transfer yok.</p>`}
   `, (el, close) => {
-    $("#pNew", el).onclick = () => { close(); state.prefillPassenger = p; go("new"); };
-    $("#pEdit", el).onclick = () => { close(); editPassenger(p); };
+    if (CAN.ops) {
+      $("#pNew", el).onclick = () => { close(); state.prefillPassenger = p; go("new"); };
+      $("#pEdit", el).onclick = () => { close(); editPassenger(p); };
+    }
     el.querySelectorAll(".res").forEach((x) => (x.onclick = () => { close(); openReservation(jobs.find((r) => r.id === x.dataset.id)); }));
   });
 }
@@ -1543,7 +1626,7 @@ async function renderDrivers() {
   const total = sumBal(ds.map((d) => d.balances));
   app.innerHTML = `
     <div class="stats">
-      <div class="card stat"><div class="k">Şoförlere toplam borç</div><div class="v" style="font-size:18px">${balText(total)}</div></div>
+      ${CAN.money ? `<div class="card stat"><div class="k">Şoförlere toplam borç</div><div class="v" style="font-size:18px">${balText(total)}</div></div>` : ""}
       <div class="card stat"><div class="k">Havuzdaki şoför</div><div class="v">${ds.filter((d) => d.active && d.in_pool).length}</div></div>
     </div>
     ${ds.map((d) => `
@@ -1551,16 +1634,16 @@ async function renderDrivers() {
         <div class="avatar">${esc(initials(d.full_name))}</div>
         <div><div class="name">${esc(d.full_name)}</div>
           <div class="sub">${esc(prettyPhone(d.phone))}${d.plate ? " · " + esc(d.plate) : ""}${d.vehicle_model ? " · " + esc(d.vehicle_model) : ""} · ${d.active ? (d.in_pool ? "Havuzda" : "Havuz dışı") : "Pasif"}</div></div>
-        <div class="bal"><b>${balText(d.balances)}</b><small>alacağı</small></div>
+        ${CAN.money ? `<div class="bal"><b>${balText(d.balances)}</b><small>alacağı</small></div>` : "<div></div>"}
       </div>`).join("")}
     <div class="sp"></div>
-    <button class="btn block" id="addD">＋ Şoför ekle</button>`;
+    ${CAN.ops ? `<button class="btn block" id="addD">＋ Şoför ekle</button>` : ""}`;
   app.querySelectorAll(".drv").forEach((el) => (el.onclick = () => openDriver(ds.find((d) => d.id === el.dataset.id))));
-  $("#addD").onclick = () => editDriver(null);
+  if ($("#addD")) $("#addD").onclick = () => editDriver(null);
 }
 
 async function openDriver(d) {
-  const [ledger, inc] = await Promise.all([api.ledger(d.id), api.incidents(d.id).catch(() => [])]);
+  const [ledger, inc] = await Promise.all([CAN.money ? api.ledger(d.id) : [], api.incidents(d.id).catch(() => [])]);
   const cnt = (k) => inc.filter((x) => x.kind === k).length;
   const paused = d.pool_paused_until && new Date(d.pool_paused_until) > new Date();
   const pausedTxt = paused ? (() => { const p = localParts(d.pool_paused_until); return `${p.date.slice(8)}.${p.date.slice(5, 7)} ${p.time}`; })() : "";
@@ -1568,14 +1651,14 @@ async function openDriver(d) {
     <h2>${esc(d.full_name)} ${d.active ? "" : `<span class="pill-off">Pasif</span>`}</h2>
     <div class="muted">${esc(prettyPhone(d.phone))}${[d.vehicle_model, d.vehicle_color, d.plate].filter(Boolean).length ? " · 🚐 " + esc([d.vehicle_model, d.vehicle_color, d.plate].filter(Boolean).join(" · ")) : ""}</div>
     ${d.active ? "" : `<p class="note-off">Pasif şoföre yeni iş, havuz mesajı ve hatırlatma gitmez. Geçmişi ve cari hesabı durur.</p>`}
-    ${paused ? `<p class="note-off">⏸ Havuz işleri <b>${pausedTxt}</b> tarihine kadar askıda (alış sorunları). Doğrudan atanan işler gelir. <button class="btn" id="unP" style="margin-left:6px;padding:4px 10px">Askıyı kaldır</button></p>` : ""}
+    ${paused ? `<p class="note-off">⏸ Havuz işleri <b>${pausedTxt}</b> tarihine kadar askıda (alış sorunları). Doğrudan atanan işler gelir. ${CAN.ops ? `<button class="btn" id="unP" style="margin-left:6px;padding:4px 10px">Askıyı kaldır</button>` : ""}</p>` : ""}
     <div class="muted" style="margin-top:10px;font-size:13px">Son 30 gün alış kaydı: ${inc.length ? [
       cnt("sessiz") ? `<b style="color:#8a2a2a">${cnt("sessiz")} haber vermedi</b>` : "",
       cnt("birakti") ? `${cnt("birakti")} işi bıraktı${inc.some((x) => x.kind === "birakti" && x.counted) ? " (son dakika)" : ""}` : "",
       cnt("gec") ? `${cnt("gec")} gecikme bildirdi` : "",
       cnt("musteri_gelmedi") ? `${cnt("musteri_gelmedi")} müşteri gelmedi` : "",
     ].filter(Boolean).join(" · ") : "sorun yok ✓"}</div>
-    <div class="stats" style="margin-top:12px">
+    ${CAN.money ? `<div class="stats" style="margin-top:12px">
       <div class="card stat"><div class="k">Alacağı</div><div class="v" style="font-size:18px">${balText(d.balances)}</div></div>
       <div class="card stat"><div class="k">Tamamlanan iş</div><div class="v">${d.completed_jobs}</div></div>
     </div>
@@ -1594,14 +1677,17 @@ async function openDriver(d) {
       ${ledger.map((l) => { const p = localParts(l.created_at); return `<tr><td>${p.date.slice(8)}.${p.date.slice(5, 7)} ${p.time}</td>
         <td>${{ hakedis: "Hak ediş", odeme: "Ödeme", duzeltme: "Düzeltme" }[l.kind]}${l.note ? " · " + esc(l.note) : ""}</td>
         <td class="n ${l.amount > 0 ? "pos" : "neg"}">${l.amount > 0 ? "+" : ""}${money(l.amount, l.currency || "TRY")}${l.paid_amount != null && l.paid_currency && l.paid_currency !== l.currency ? `<br><small class="muted">${money(l.paid_amount, l.paid_currency)} · kur ${l.fx_rate}</small>` : ""}</td></tr>`; }).join("")}
-    </tbody></table>` : `<p class="muted">Henüz hareket yok.</p>`}
-    <div class="actions"><button class="btn" id="edD">Bilgileri düzenle</button>
-      <button class="btn ${d.active ? "danger" : "primary"}" id="actD">${d.active ? "Pasife al" : "Aktif yap"}</button></div>
+    </tbody></table>` : `<p class="muted">Henüz hareket yok.</p>`}` : ""}
+    ${CAN.ops ? `<div class="actions"><button class="btn" id="edD">Bilgileri düzenle</button>
+      <button class="btn ${d.active ? "danger" : "primary"}" id="actD">${d.active ? "Pasife al" : "Aktif yap"}</button></div>` : ""}
   `, (el, close) => {
-    $("#actD", el).onclick = async () => { close(); await toggleDriver(d); };
+    if (CAN.ops) {
+      $("#actD", el).onclick = async () => { close(); await toggleDriver(d); };
+      $("#edD", el).onclick = () => { close(); editDriver(d); };
+    }
     const unP = $("#unP", el);
     if (unP) unP.onclick = async () => { try { await api.unpause(d.id); toast("Askı kaldırıldı, havuz işleri tekrar gelecek"); close(); renderDrivers(); } catch (err) { toast(err.message); } };
-    $("#payF", el).onsubmit = async (e) => {
+    if (CAN.money) $("#payF", el).onsubmit = async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target); const amount = Number(fd.get("amount")), cur = fd.get("currency"), tgt = cur === "TRY" ? fd.get("target") : cur;
       if (!(amount > 0)) return;
@@ -1611,8 +1697,7 @@ async function openDriver(d) {
       try { await api.pay(d.id, amount, cur, tgt, fd.get("note")); toast("Ödeme kaydedildi"); close(); renderDrivers(); }
       catch (err) { toast(err.message.includes("KUR_YOK") ? "Döviz kuru henüz yok, biraz sonra deneyin" : err.message); }
     };
-    $("#payF select[name=currency]", el).onchange = (ev) => { $("#tgtL", el).style.display = ev.target.value === "TRY" ? "" : "none"; };
-    $("#edD", el).onclick = () => { close(); editDriver(d); };
+    if (CAN.money) $("#payF select[name=currency]", el).onchange = (ev) => { $("#tgtL", el).style.display = ev.target.value === "TRY" ? "" : "none"; };
   });
 }
 
@@ -1666,7 +1751,8 @@ function editDriver(d) {
 const ACTIONS = {
   demo_sifirla: ["🧪", "demoyu sıfırladı"],
   yolcuya_takip: ["📍", "yolcuya canlı takip linki"],
-  ajans_talep: ["🏥", "ajans talebi"],
+  ajans_talep: ["🏥", "klinik talebi"],
+  kullanici_ekle: ["👥", "kullanıcı ekledi"], kullanici_rol: ["👥", "rol değiştirdi"], kullanici_sil: ["👥", "kullanıcı sildi"], klinik_kullanici: ["🏥", "klinik kullanıcısı açtı"],
   sesli_mesaj: ["🎤", "sesli mesaj"], yazili_mesaj: ["💬", "yazılı mesaj"], kayit: ["📝", "kayıt"], onay: ["✅", "onay"],
   atama: ["👤", "şoför atama"], havuz: ["🔁", "havuza gönderme"], iptal: ["❌", "iptal"],
   is_aldi: ["🚐", "iş aldı"], musteri_aldi: ["🟢", "müşteri aldı"], tamamladi: ["🏁", "tamamladı"], komut: ["📋", "komut"],
@@ -1723,10 +1809,69 @@ async function renderActivity() {
 async function renderSummary() {
   app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
   const t = todayLocal();
-  const [months, today, ds, co] = await Promise.all([api.monthly(), api.reservations(localToIso(t, "00:00"), localToIso(addDays(t, 1), "00:00")), api.drivers(), api.company()]);
+  const [months, today, ds] = await Promise.all([api.monthly(), api.reservations(localToIso(t, "00:00"), localToIso(addDays(t, 1), "00:00")), api.drivers()]);
   const cur = months.find((m) => String(m.month).slice(0, 7) === t.slice(0, 7)) || { completed_transfers: 0, total_driver_fees: 0, total_revenue: 0, total_profit: 0, priced_transfers: 0 };
   const open = today.filter((r) => ["bekliyor", "atandi", "alindi"].includes(r.status)).length;
   const waiting = today.filter((r) => r.status === "bekliyor").length;
+  const agencies = await api.agencies().catch(() => []);
+  app.innerHTML = (CAN.boss ? `<button class="card" id="toSet" style="width:100%;text-align:left;padding:12px 14px;margin-bottom:12px;cursor:pointer;font:inherit;color:inherit">
+      ⚙️ <b>Ayarlar</b> <span class="muted">· firma, kullanıcılar ve roller, klinikler</span></button>` : "") + `
+    <div class="day-h">Bugün</div>
+    <div class="stats">
+      <div class="card stat"><div class="k">Bugünkü transfer</div><div class="v">${today.filter((r) => r.status !== "iptal").length}</div></div>
+      <div class="card stat"><div class="k">Devam eden</div><div class="v">${open}</div></div>
+      <div class="card stat"><div class="k">Havuzda bekleyen</div><div class="v" style="color:${waiting ? "var(--warn)" : "inherit"}">${waiting}</div></div>
+      <div class="card stat"><div class="k">Şoförlere borç</div><div class="v" style="font-size:18px">${balText(sumBal(ds.map((d) => d.balances)))}</div></div>
+    </div>
+    <div class="day-h">Bu ay</div>
+    <div class="stats">
+      <div class="card stat"><div class="k">Tamamlanan transfer</div><div class="v">${cur.completed_transfers}</div></div>
+      <div class="card stat"><div class="k">Toplam hak ediş</div><div class="v">${TL(cur.total_driver_fees)}</div></div>
+      <div class="card stat"><div class="k">Ciro${cur.priced_transfers < cur.completed_transfers ? ` <small>(${cur.priced_transfers || 0}/${cur.completed_transfers} fiyatlı)</small>` : ""}</div><div class="v">${TL(cur.total_revenue)}</div></div>
+      <div class="card stat"><div class="k">Kâr</div><div class="v">${TL(cur.total_profit)}</div></div>
+    </div>
+    <div class="day-h">Aylar</div>
+    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Ay</th><th class="n">Transfer</th><th class="n">Hak ediş</th><th class="n">Ciro</th><th class="n">Kâr</th></tr></thead><tbody>
+      ${months.map((m) => { const [y, mo] = String(m.month).split("-"); return `<tr><td>${AY[+mo - 1]} ${y}</td><td class="n">${m.completed_transfers}</td><td class="n">${TL(m.total_driver_fees)}</td><td class="n">${TL(m.total_revenue)}</td><td class="n">${TL(m.total_profit)}</td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Henüz tamamlanan transfer yok.</td></tr>`}
+    </tbody></table></div>`;
+  if ($("#toSet")) $("#toSet").onclick = () => go("settings");
+  if (agencies.length) renderClinicStatements(agencies);
+}
+
+/** Klinik carileri (yönetici + muhasebe): seçilen ay tamamlanan işler ve müşteri fiyatı toplamı */
+async function renderClinicStatements(agencies) {
+  const box = document.createElement("div");
+  const month = state.stMonth || todayLocal().slice(0, 7);
+  const [y, m] = month.split("-").map(Number);
+  const from = localToIso(`${month}-01`, "00:00"), to = localToIso(m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`, "00:00");
+  const rows = (await api.reservations(from, to).catch(() => [])).filter((r) => r.agency_id && r.status === "tamamlandi");
+  const by = new Map();
+  for (const r of rows) {
+    const x = by.get(r.agency_id) || { n: 0, tot: {}, unpriced: 0 };
+    x.n++;
+    if (r.customer_price == null) x.unpriced++; else { const c = r.customer_currency || "TRY"; x.tot[c] = (x.tot[c] || 0) + Number(r.customer_price); }
+    by.set(r.agency_id, x);
+  }
+  const prev = (d) => { const [yy, mm] = month.split("-").map(Number); const t = new Date(Date.UTC(yy, mm - 1 + d, 1)); return t.toISOString().slice(0, 7); };
+  box.innerHTML = `
+    <div class="day-h" style="display:flex;align-items:center;gap:8px">Klinik carileri
+      <span style="margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:400">
+        <button class="btn" data-m="${prev(-1)}" style="padding:4px 10px">‹</button><b>${AY[m - 1]} ${y}</b>
+        <button class="btn" data-m="${prev(1)}" style="padding:4px 10px">›</button></span></div>
+    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Klinik</th><th class="n">Tamamlanan</th><th class="n">Tutar</th><th>Kliniğe açık</th></tr></thead><tbody>
+      ${agencies.map((a) => { const x = by.get(a.id) || { n: 0, tot: {}, unpriced: 0 }; return `<tr><td>${esc(a.name)}</td><td class="n">${x.n}</td>
+        <td class="n">${Object.entries(x.tot).map(([c, v]) => money(v, c)).join(" + ") || "—"}${x.unpriced ? `<br><small class="muted">${x.unpriced} iş fiyatsız</small>` : ""}</td>
+        <td>${a.show_ledger ? "✅ Evet" : '<span class="muted">Hayır</span>'}</td></tr>`; }).join("")}
+    </tbody></table></div>`;
+  app.appendChild(box);
+  box.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { state.stMonth = b.dataset.m; renderSummary(); }));
+}
+
+// ───── Ayarlar (yalnız yönetici): firma, transfer ayarları, kullanıcılar, klinikler ─────
+async function renderSettings() {
+  app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
+  const [co, users, agencies, cUsers] = await Promise.all([api.company(), api.users().catch((e) => ({ error: e.message })),
+    api.agencies().catch(() => []), api.clinicUsers().catch(() => [])]);
   const coCard = co ? `
     <div class="card" id="coCard" style="padding:12px 14px;margin-bottom:12px;${co.name ? "" : "border-color:var(--warn)"}">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
@@ -1735,7 +1880,6 @@ async function renderSummary() {
           <div class="muted" style="font-size:12.5px">Şoför mesajlarında gönderenin yanında görünür: “${esc(ablative(ME.name.split(/\s+/)[0]))} (${esc(co.name || "Firma Adı")})”</div></div>
         <button class="btn" id="coEdit">${co.name ? "Değiştir" : "Gir"}</button>
       </div>
-      <div style="margin-top:8px"><button class="link-btn" id="pwBtn" style="padding:0;color:var(--accent)">🔑 Şifremi değiştir</button></div>
       <form id="coForm" hidden style="margin-top:10px;display:flex;gap:8px">
         <input name="name" maxlength="60" minlength="2" required value="${esc(co.name || "")}" placeholder="örn. İnan Turizm" style="flex:1">
         <button class="btn primary">Kaydet</button>
@@ -1771,55 +1915,150 @@ async function renderSummary() {
       <small class="muted">Bu bir demo firması. Sıfırlayınca bütün işler, cari ve hareketler silinir; örnek işler bugüne göre yeniden kurulur (geçmiştekiler tamamlanmış, gelecektekiler atanmış görünür). WhatsApp mesajı gitmez.</small>
       <button class="btn" id="demoReset">↺ Demoyu sıfırla</button>
     </div>` : "";
-  const agencies = co ? await api.agencies().catch(() => []) : [];
-  const agencyUrl = (a) => new URL("talep.html?a=" + a.token, location.href).href;
-  const agencyCard = co ? `
-    <div class="card" style="padding:14px;display:grid;gap:10px">
-      <b>🏥 Ajans / hastane talep linkleri</b>
-      <small class="muted">Her ajansa ayrı link verin. Ajans formdan transfer ister; talep burada "taslak" olarak düşer, size WhatsApp'tan onaya gelir. Ajans aynı linkten onay durumunu ve aracı izler.</small>
-      ${agencies.map((a) => `<div class="set-row" style="flex-wrap:wrap;gap:8px">
-        <span>${esc(a.name)} ${a.active ? "" : '<small class="muted">(kapalı)</small>'}</span>
-        <span style="display:flex;gap:6px"><button class="btn" data-ag-copy="${esc(a.id)}">🔗 Linki kopyala</button>
-        <button class="btn" data-ag-toggle="${esc(a.id)}">${a.active ? "Kapat" : "Aç"}</button></span></div>`).join("") || '<small class="muted">Henüz ajans yok.</small>'}
-      <div style="display:flex;gap:8px"><input id="agName" placeholder="Ajans veya hastane adı" maxlength="80"><button class="btn primary" id="agAdd">Ekle</button></div>
-    </div>` : "";
-  app.innerHTML = coCard + setCard + demoCard + agencyCard + `
-    <div class="day-h">Bugün</div>
-    <div class="stats">
-      <div class="card stat"><div class="k">Bugünkü transfer</div><div class="v">${today.filter((r) => r.status !== "iptal").length}</div></div>
-      <div class="card stat"><div class="k">Devam eden</div><div class="v">${open}</div></div>
-      <div class="card stat"><div class="k">Havuzda bekleyen</div><div class="v" style="color:${waiting ? "var(--warn)" : "inherit"}">${waiting}</div></div>
-      <div class="card stat"><div class="k">Şoförlere borç</div><div class="v" style="font-size:18px">${balText(sumBal(ds.map((d) => d.balances)))}</div></div>
-    </div>
-    <div class="day-h">Bu ay</div>
-    <div class="stats">
-      <div class="card stat"><div class="k">Tamamlanan transfer</div><div class="v">${cur.completed_transfers}</div></div>
-      <div class="card stat"><div class="k">Toplam hak ediş</div><div class="v">${TL(cur.total_driver_fees)}</div></div>
-      <div class="card stat"><div class="k">Ciro${cur.priced_transfers < cur.completed_transfers ? ` <small>(${cur.priced_transfers || 0}/${cur.completed_transfers} fiyatlı)</small>` : ""}</div><div class="v">${TL(cur.total_revenue)}</div></div>
-      <div class="card stat"><div class="k">Kâr</div><div class="v">${TL(cur.total_profit)}</div></div>
-    </div>
-    <div class="day-h">Aylar</div>
-    <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Ay</th><th class="n">Transfer</th><th class="n">Hak ediş</th><th class="n">Ciro</th><th class="n">Kâr</th></tr></thead><tbody>
-      ${months.map((m) => { const [y, mo] = String(m.month).split("-"); return `<tr><td>${AY[+mo - 1]} ${y}</td><td class="n">${m.completed_transfers}</td><td class="n">${TL(m.total_driver_fees)}</td><td class="n">${TL(m.total_revenue)}</td><td class="n">${TL(m.total_profit)}</td></tr>`; }).join("") || `<tr><td colspan="5" class="muted">Henüz tamamlanan transfer yok.</td></tr>`}
-    </tbody></table></div>`;
+  const usersCard = `
+    <div class="card" style="padding:14px;display:grid;gap:10px;margin-bottom:12px">
+      <b>👥 Kullanıcılar ve roller</b>
+      <small class="muted">${Object.entries(ROLE_INFO).map(([k, v]) => `<b>${ROLE_TR[k]}:</b> ${esc(v)}`).join("<br>")}</small>
+      ${users.error ? `<p class="err">${esc(users.error)}</p>` : users.map((u) => `
+        <div class="set-row" style="flex-wrap:wrap;gap:8px;align-items:center">
+          <span style="flex:1;min-width:180px"><b>${esc(u.full_name)}</b>${u.me ? ' <small class="muted">(siz)</small>' : ""}${u.is_owner ? ' <small class="muted">· firma sahibi</small>' : ""}<br>
+            <small class="muted">${esc(prettyPhone(u.phone))}${u.email ? " · " + esc(u.email) : " · panel girişi yok"}</small></span>
+          <select data-u-role="${esc(u.id)}" style="width:auto" ${u.me || u.is_owner ? "disabled" : ""}>
+            ${Object.entries(ROLE_TR).map(([k, v]) => `<option value="${k}" ${u.role === k ? "selected" : ""}>${v}</option>`).join("")}</select>
+          ${u.me ? "" : `<button class="btn" data-u-reset="${esc(u.id)}">${u.has_login ? "🔑 Şifre" : "Giriş aç"}</button>`}
+          ${u.me || u.is_owner ? "" : `<button class="btn danger" data-u-del="${esc(u.id)}">Sil</button>`}
+        </div>`).join("")}
+      <button class="btn primary" id="uAdd">＋ Kullanıcı ekle</button>
+    </div>`;
+  const clinicUrl = new URL("klinik.html", location.href).href;
+  const clinicCard = `
+    <div class="card" style="padding:14px;display:grid;gap:12px">
+      <b>🏥 Klinikler</b>
+      <small class="muted">Klinik personeli kendi e-posta ve şifresiyle <a href="${esc(clinicUrl)}" target="_blank" rel="noopener">klinik paneline</a> girer: transfer talebi girer, kendi işlerinin durumunu, şoförü ve canlı takibi görür. Talepler size "taslak" olarak düşer, onaylayınca kesinleşir. Cari, sadece anlaşmada varsa açılır.</small>
+      ${agencies.map((a) => { const list = cUsers.filter((u) => u.agency_id === a.id); return `
+        <div class="card" style="padding:12px;display:grid;gap:8px;${a.active ? "" : "opacity:.6"}">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">${esc(a.name)}</b>${a.active ? "" : '<span class="pill-off">Kapalı</span>'}
+            <button class="btn" data-ag-toggle="${esc(a.id)}">${a.active ? "Kliniği kapat" : "Aç"}</button></div>
+          <label class="set-row"><span>💶 Cari kliniğe görünsün <small class="muted">(anlaşmada varsa: tamamlanan işler ve tutarlar)</small></span>
+            <input type="checkbox" data-ag-ledger="${esc(a.id)}" style="width:auto" ${a.show_ledger ? "checked" : ""}></label>
+          ${list.map((u) => `<div class="set-row" style="flex-wrap:wrap;gap:6px">
+            <span style="flex:1;min-width:160px">${esc(u.full_name)} ${u.active ? "" : '<span class="pill-off">Kapalı</span>'}<br><small class="muted">${esc(u.email)} · ${u.last_login ? "son giriş " + esc(dayTitle(localParts(u.last_login).date)) + " " + localParts(u.last_login).time : "henüz girmedi"}</small></span>
+            <button class="btn" data-cu-reset="${esc(u.id)}">🔑 Şifre</button>
+            <button class="btn" data-cu-act="${esc(u.id)}">${u.active ? "Kapat" : "Aç"}</button>
+            <button class="btn danger" data-cu-del="${esc(u.id)}">Sil</button></div>`).join("") || '<small class="muted">Henüz giriş yapan personel yok.</small>'}
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn primary" data-cu-add="${esc(a.id)}">＋ Klinik kullanıcısı</button>
+            <button class="btn" data-ag-copy="${esc(a.id)}" title="Girişsiz talep formu">🔗 Girişsiz form linki</button></div>
+        </div>`; }).join("") || '<small class="muted">Henüz klinik yok.</small>'}
+      <div style="display:flex;gap:8px"><input id="agName" placeholder="Klinik veya ajans adı" maxlength="80"><button class="btn primary" id="agAdd">Klinik ekle</button></div>
+    </div>`;
+  app.innerHTML = coCard + setCard + usersCard + clinicCard + demoCard;
+
+  /** Yeni giriş bilgisi: bir kez gösterilir, kopyalanıp kişiye iletilir */
+  const showCreds = (title, who, out, url) => {
+    const text = `${title}\nGiriş: ${url}\nE-posta: ${out.email}\nGeçici şifre: ${out.password}\nİlk girişte şifrenizi değiştirin.`;
+    sheet(`<h2 style="margin-top:8px">${esc(who)} için giriş bilgisi</h2>
+      <p class="muted">Bu şifre bir daha gösterilmez. Kopyalayıp kişiye WhatsApp'tan iletin.</p>
+      <textarea readonly rows="5" style="width:100%;font-family:ui-monospace,monospace" id="crT">${esc(text)}</textarea>
+      <div class="actions"><button class="btn primary" id="crC">📋 Kopyala</button></div>`, (el) => {
+      $("#crC", el).onclick = async () => { try { await navigator.clipboard.writeText(text); toast("Kopyalandı"); } catch { $("#crT", el).select(); } };
+    });
+  };
+  const panelUrl = new URL("./", location.href).href;
+  app.querySelectorAll("[data-u-role]").forEach((sel) => (sel.onchange = async () => {
+    const u = users.find((x) => x.id === sel.dataset.uRole);
+    if (!(await ask(`${u.full_name} rolü "${ROLE_TR[sel.value]}" olsun mu? ${ROLE_INFO[sel.value]}`, "Değiştir"))) { sel.value = u.role; return; }
+    try { await api.userRole(u.id, sel.value); toast("Rol değiştirildi"); renderSettings(); } catch (e) { toast(e.message); sel.value = u.role; }
+  }));
+  app.querySelectorAll("[data-u-reset]").forEach((b) => (b.onclick = async () => {
+    const u = users.find((x) => x.id === b.dataset.uReset);
+    let email = null;
+    if (!u.has_login) { email = prompt(`${u.full_name} için giriş e-postası`); if (!email) return; }
+    else if (!(await ask(`${u.full_name} için yeni geçici şifre oluşturulsun mu? Eski şifresi çalışmaz.`, "Yeni şifre"))) return;
+    try { showCreds("ShuttlePing panel girişi", u.full_name, await api.userReset(u.id, email), panelUrl); } catch (e) { toast(e.message); }
+  }));
+  app.querySelectorAll("[data-u-del]").forEach((b) => (b.onclick = async () => {
+    const u = users.find((x) => x.id === b.dataset.uDel);
+    if (!(await ask(`${u.full_name} kullanıcılardan silinsin mi? Panele ve WhatsApp yönetici komutlarına erişimi kapanır.`, "Sil", true))) return;
+    try { await api.userRemove(u.id); toast("Silindi"); renderSettings(); } catch (e) { toast(e.message); }
+  }));
+  $("#uAdd").onclick = () => sheet(`
+    <h2 style="margin-top:8px">Yeni kullanıcı</h2>
+    <form class="f" id="uF" style="padding:6px 0">
+      <label class="fl req"><span>Ad soyad</span><input name="full_name" required></label>
+      <label class="fl req"><span>WhatsApp numarası</span><input name="phone" type="tel" placeholder="0532 …" required></label>
+      <label class="fl req"><span>E-posta <small>(panel girişi)</small></span><input name="email" type="email" required></label>
+      <label class="fl req"><span>Rol</span><select name="role">${Object.entries(ROLE_TR).map(([k, v]) => `<option value="${k}" ${k === "operasyon" ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <small class="muted" id="uInfo"></small>
+      <button class="btn primary block">Ekle ve giriş bilgisini göster</button>
+    </form>`, (el, close) => {
+    const f = $("#uF", el);
+    const info = () => { $("#uInfo", el).textContent = ROLE_INFO[f.role.value]; }; f.role.onchange = info; info();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const v = Object.fromEntries(new FormData(f));
+      try {
+        const out = await api.userAdd({ full_name: v.full_name.trim(), phone: v.phone, email: v.email.trim(), role: v.role });
+        close(); renderSettings();
+        if (out.password) showCreds("ShuttlePing panel girişi", v.full_name, out, panelUrl);
+        else toast(`Eklendi. ${v.full_name} mevcut girişiyle (${out.email}) bu firmayı da görür.`);
+      } catch (err) { toast(err.message); }
+    };
+  });
+  // klinikler
+  const copyAgency = async (a) => {
+    const url = new URL("talep.html?a=" + a.token, location.href).href;
+    try { await navigator.clipboard.writeText(url); toast(`${a.name} girişsiz form linki kopyalandı`); }
+    catch { sheet(`<h2>${esc(a.name)} talep linki</h2><input readonly value="${esc(url)}" onclick="this.select()">`, () => {}); }
+  };
+  app.querySelectorAll("[data-ag-copy]").forEach((b) => (b.onclick = () => copyAgency(agencies.find((a) => a.id === b.dataset.agCopy))));
+  app.querySelectorAll("[data-ag-toggle]").forEach((b) => (b.onclick = async () => {
+    const a = agencies.find((x) => x.id === b.dataset.agToggle);
+    if (a.active && !(await ask(`${a.name} kapatılsın mı? Klinik personeli giriş yapamaz, form linki çalışmaz.`, "Kapat", true))) return;
+    try { await api.setAgency(a.id, !a.active); toast(a.active ? `${a.name} kapatıldı` : `${a.name} açıldı`); renderSettings(); } catch (e) { toast(e.message); }
+  }));
+  app.querySelectorAll("[data-ag-ledger]").forEach((cb) => (cb.onchange = async () => {
+    const a = agencies.find((x) => x.id === cb.dataset.agLedger);
+    try { await api.setAgencyLedger(a.id, cb.checked); a.show_ledger = cb.checked; toast(cb.checked ? `${a.name} carisini görecek` : `${a.name} carisi kapalı`); }
+    catch (e) { toast(e.message); cb.checked = !cb.checked; }
+  }));
+  app.querySelectorAll("[data-cu-add]").forEach((b) => (b.onclick = () => {
+    const a = agencies.find((x) => x.id === b.dataset.cuAdd);
+    sheet(`<h2 style="margin-top:8px">${esc(a.name)} · yeni kullanıcı</h2>
+      <form class="f" id="cuF" style="padding:6px 0">
+        <label class="fl req"><span>Ad soyad</span><input name="full_name" required></label>
+        <label class="fl req"><span>E-posta</span><input name="email" type="email" required></label>
+        <button class="btn primary block">Ekle ve giriş bilgisini göster</button></form>`, (el, close) => {
+      $("#cuF", el).onsubmit = async (e) => {
+        e.preventDefault();
+        const v = Object.fromEntries(new FormData(e.target));
+        try { const out = await api.clinicUserAdd(a.id, v.full_name.trim(), v.email.trim()); close(); renderSettings(); showCreds(`${a.name} · ShuttlePing klinik paneli`, v.full_name, out, clinicUrl); }
+        catch (err) { toast(err.message); }
+      };
+    });
+  }));
+  app.querySelectorAll("[data-cu-reset]").forEach((b) => (b.onclick = async () => {
+    const u = cUsers.find((x) => x.id === b.dataset.cuReset);
+    if (!(await ask(`${u.full_name} için yeni geçici şifre oluşturulsun mu?`, "Yeni şifre"))) return;
+    try { showCreds("ShuttlePing klinik paneli", u.full_name, await api.clinicUserReset(u.id), clinicUrl); } catch (e) { toast(e.message); }
+  }));
+  app.querySelectorAll("[data-cu-act]").forEach((b) => (b.onclick = async () => {
+    const u = cUsers.find((x) => x.id === b.dataset.cuAct);
+    try { await api.clinicUserActive(u.id, !u.active); toast(u.active ? "Girişi kapatıldı" : "Girişi açıldı"); renderSettings(); } catch (e) { toast(e.message); }
+  }));
+  app.querySelectorAll("[data-cu-del]").forEach((b) => (b.onclick = async () => {
+    const u = cUsers.find((x) => x.id === b.dataset.cuDel);
+    if (!(await ask(`${u.full_name} silinsin mi? Girdiği talepler kalır.`, "Sil", true))) return;
+    try { await api.clinicUserRemove(u.id); toast("Silindi"); renderSettings(); } catch (e) { toast(e.message); }
+  }));
+  const agAdd = $("#agAdd");
+  agAdd.onclick = async () => {
+    const name = $("#agName").value.trim();
+    if (name.length < 2) return toast("Klinik adını yazın");
+    try { await api.addAgency(name); toast(`${name} eklendi · şimdi kullanıcı açın`); renderSettings(); } catch (e) { toast(e.message); }
+  };
   if (co) {
     const saveSet = async (patch, msg) => { try { await api.setCompanySettings(co.id, patch); Object.assign(co, patch); toast(msg || "Kaydedildi"); } catch (err) { toast(err.message); } };
-    const copyAgency = async (a) => {
-      const url = agencyUrl(a);
-      try { await navigator.clipboard.writeText(url); toast(`${a.name} linki kopyalandı`); }
-      catch { sheet(`<h2>${esc(a.name)} talep linki</h2><input readonly value="${esc(url)}" onclick="this.select()">`, () => {}); }
-    };
-    app.querySelectorAll("[data-ag-copy]").forEach((b) => (b.onclick = () => copyAgency(agencies.find((a) => a.id === b.dataset.agCopy))));
-    app.querySelectorAll("[data-ag-toggle]").forEach((b) => (b.onclick = async () => {
-      const a = agencies.find((x) => x.id === b.dataset.agToggle);
-      try { await api.setAgency(a.id, !a.active); toast(a.active ? `${a.name} linki kapatıldı` : `${a.name} linki açıldı`); renderSummary(); } catch (e) { toast(e.message); }
-    }));
-    const agAdd = $("#agAdd");
-    if (agAdd) agAdd.onclick = async () => {
-      const name = $("#agName").value.trim();
-      if (name.length < 2) return toast("Ajans adını yazın");
-      try { const a = await api.addAgency(name); await copyAgency(a); renderSummary(); } catch (e) { toast(e.message); }
-    };
     const dr = $("#demoReset");
     if (dr) dr.onclick = async () => {
       if (!(await ask("Demo firmasının bütün işleri, carileri ve hareketleri silinip örnek veriler yeniden kurulsun mu?", "Sıfırla"))) return;
@@ -1845,20 +2084,8 @@ async function renderSummary() {
       e.preventDefault();
       const name = form.name.value.trim();
       if (name.length < 2) return toast("Firma adı en az 2 harf olmalı");
-      try { await api.setCompany(co.id, name); toast("Firma adı kaydedildi"); renderSummary(); } catch (err) { toast(err.message); }
+      try { await api.setCompany(co.id, name); toast("Firma adı kaydedildi"); renderSettings(); } catch (err) { toast(err.message); }
     };
-    $("#pwBtn").onclick = () => sheet(`<h2 style="margin-top:8px">Şifre değiştir</h2>
-      <form id="pwF" style="display:flex;flex-direction:column;gap:10px">
-        <label class="fl"><span>Yeni şifre (en az 8 karakter)</span><input type="password" name="a" minlength="8" required autocomplete="new-password"></label>
-        <label class="fl"><span>Yeni şifre (tekrar)</span><input type="password" name="b" minlength="8" required autocomplete="new-password"></label>
-        <button class="btn primary block">Kaydet</button></form>`, (el, close) => {
-      $("#pwF", el).onsubmit = async (e) => {
-        e.preventDefault();
-        const f = e.target;
-        if (f.a.value !== f.b.value) return toast("Şifreler aynı değil");
-        try { await api.changePassword(f.a.value); toast("Şifre değiştirildi"); close(); } catch (err) { toast(err.message); }
-      };
-    });
   }
 }
 

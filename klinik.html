@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5f73">
+<meta name="robots" content="noindex">
+<title>ShuttlePing – Klinik paneli</title>
+<script>
+  // Kurulumda doldurulur. Boş bırakılırsa sayfa DEMO modunda (örnek verilerle) açılır.
+  window.SHUTTLE_CONFIG = {
+    supabaseUrl: "https://zmdomdgpismfydtlmhyh.supabase.co",
+    supabaseAnonKey: "sb_publishable_vuj8miosH4AKN5jjyCiGLA_T6NHVUSZ",
+  };
+</script>
+<style>
+  :root {
+    --bg: #f3f6f7; --card: #fff; --ink: #14232b; --muted: #5d6f78; --line: #dde5e8;
+    --accent: #0b5f73; --accent-ink: #fff; --accent-soft: #e2f0f3;
+    --ok: #1d7a46; --ok-soft: #e3f3ea; --warn: #9a6200; --warn-soft: #fdf1dc;
+    --bad: #b3261e; --bad-soft: #fbe7e5; --info: #3157a5; --info-soft: #e7edfa;
+    --shadow: 0 1px 2px rgba(16,40,50,.06), 0 4px 14px rgba(16,40,50,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e171b; --card: #16232a; --ink: #e6eef1; --muted: #93a6ae; --line: #26363e;
+      --accent: #3fb3c9; --accent-ink: #062a33; --accent-soft: #173a43;
+      --ok: #5fcf8f; --ok-soft: #173326; --warn: #f0b860; --warn-soft: #3a2c12;
+      --bad: #f08a80; --bad-soft: #3d1c1a; --info: #8fb0f5; --info-soft: #1c2944; --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--accent); }
+  header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); }
+  header .in { max-width: 860px; margin: 0 auto; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 800; font-size: 14px; flex: none; }
+  .brand { display: grid; line-height: 1.15; min-width: 0; }
+  .brand b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); }
+  .me { margin-left: auto; background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; white-space: nowrap; padding: 6px; }
+  nav.tabs { max-width: 860px; margin: 0 auto; padding: 0 14px 8px; display: flex; gap: 6px; }
+  nav.tabs button { border: 0; background: none; padding: 8px 14px; border-radius: 10px; color: var(--muted); cursor: pointer; font-size: 15px; }
+  nav.tabs button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  nav.tabs button.new { margin-left: auto; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  main { max-width: 860px; margin: 0 auto; padding: 14px 14px 60px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 3px; margin-bottom: 12px; }
+  .seg button { flex: 1; border: 0; background: none; padding: 8px; border-radius: 9px; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .day-h { font-size: 12.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 16px 2px 8px; }
+  .job { padding: 14px; margin-bottom: 10px; display: grid; grid-template-columns: 62px 1fr; gap: 4px 12px; }
+  .job .t { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .job .no { color: var(--muted); font-size: 12.5px; }
+  .job .who { font-weight: 600; }
+  .job .rt { color: var(--ink); }
+  .job .meta { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .drv { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--ok-soft); font-size: 14.5px; }
+  .drv b { color: var(--ok); }
+  .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 14.5px; text-decoration: none; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+  .btn.danger { color: var(--bad); }
+  .btn.block { width: 100%; justify-content: center; padding: 13px; font-size: 16px; }
+  .btn:disabled { opacity: .6; }
+  .chip { font-size: 12.5px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .st-taslak { background: var(--warn-soft); color: var(--warn); }
+  .st-bekliyor { background: var(--info-soft); color: var(--info); }
+  .st-atandi { background: var(--accent-soft); color: var(--accent); }
+  .st-alindi { background: var(--ok-soft); color: var(--ok); }
+  .st-tamamlandi { background: var(--line); color: var(--muted); }
+  .st-iptal { background: var(--bad-soft); color: var(--bad); }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  form.f { padding: 16px; display: grid; gap: 12px; }
+  label.fl { display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  label.fl.req span::after { content: " *"; color: var(--bad); }
+  input, select, textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 16px; font-weight: 400; color: var(--ink); }
+  textarea { min-height: 70px; resize: vertical; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .muted { color: var(--muted); }
+  .err { color: var(--bad); font-weight: 600; font-size: 14px; }
+  .login { max-width: 400px; margin: 8vh auto; padding: 24px; display: grid; gap: 12px; }
+  .login .logo { width: 48px; height: 48px; font-size: 18px; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  table.t th, table.t td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.t th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  table.t .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tot { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tot .card { padding: 12px 14px; flex: 1; min-width: 140px; }
+  .tot .k { font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .tot .v { font-size: 22px; font-weight: 700; }
+  .sheet-bg { position: fixed; inset: 0; background: rgba(10,20,25,.45); display: grid; align-items: end; justify-items: center; z-index: 20; }
+  .sheet { background: var(--card); width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 90vh; overflow: auto; }
+  @media (min-width: 700px) { .sheet-bg { align-items: center; } .sheet { border-radius: 18px; } }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 11px 16px; border-radius: 12px; font-size: 14.5px; z-index: 30; max-width: 92vw; }
+  .ret { border-top: 1px dashed var(--line); padding-top: 12px; display: grid; gap: 12px; }
+  @media (max-width: 480px) { nav.tabs button { padding: 8px 10px; } .job { grid-template-columns: 54px 1fr; } }
+</style>
+</head>
+<body>
+<header id="hdr" hidden>
+  <div class="in">
+    <div class="logo">SP</div>
+    <div class="brand"><b id="agName"></b><small id="coName"></small></div>
+    <span class="badge" id="demoBadge" hidden>DEMO</span>
+    <button class="me" id="meBtn"></button>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button data-tab="list" class="on">Talepler</button>
+    <button data-tab="ledger" hidden>Cari</button>
+    <button data-tab="new" class="new">＋ Yeni talep</button>
+  </nav>
+</header>
+<main id="app"></main>
+<div id="toast" hidden></div>
+
+<script type="module">
+const CFG = window.SHUTTLE_CONFIG || {};
+const DEMO = !CFG.supabaseUrl || !CFG.supabaseAnonKey;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TZ = "Europe/Istanbul";
+const CUR = { TRY: "TL", EUR: "€", GBP: "£", USD: "$" };
+const money = (n, c) => new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(Number(n || 0)) + " " + (CUR[c] || "TL");
+const AY = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const todayLocal = () => new Date().toLocaleDateString("sv-SE", { timeZone: TZ });
+const parts = (iso) => {
+  const d = new Date(iso);
+  return { date: d.toLocaleDateString("sv-SE", { timeZone: TZ }), time: d.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TZ }) };
+};
+const addDays = (ymd, n) => { const d = new Date(ymd + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dayTitle = (ymd) => {
+  const t = todayLocal();
+  const label = new Date(ymd + "T12:00:00Z").toLocaleDateString("tr-TR", { day: "numeric", month: "long", weekday: "long", timeZone: "UTC" });
+  return ymd === t ? "Bugün · " + label : ymd === addDays(t, 1) ? "Yarın · " + label : ymd === addDays(t, -1) ? "Dün · " + label : label;
+};
+const prettyPhone = (p) => { const d = String(p || "").replace(/\D/g, ""); return d.startsWith("90") && d.length === 12 ? `0${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : d ? "+" + d : ""; };
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => (t.hidden = true), 3800); }
+function sheet(html, bind) {
+  const bg = document.createElement("div");
+  bg.className = "sheet-bg";
+  bg.innerHTML = `<div class="sheet" role="dialog">${html}</div>`;
+  const close = () => bg.remove();
+  bg.onclick = (e) => { if (e.target === bg) close(); };
+  document.body.appendChild(bg);
+  bind?.(bg, close);
+}
+const ask = (q, yes, danger) => new Promise((res) => sheet(`<p style="margin:4px 0 16px;font-size:16px">${esc(q)}</p>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="aN">Vazgeç</button><button class="btn ${danger ? "danger" : "primary"}" id="aY">${esc(yes)}</button></div>`,
+  (el, close) => { $("#aN", el).onclick = () => { close(); res(false); }; $("#aY", el).onclick = () => { close(); res(true); }; }));
+
+const COUNTRIES = { DE: "Almanya", GB: "İngiltere", NL: "Hollanda", FR: "Fransa", BE: "Belçika", AT: "Avusturya", CH: "İsviçre", IT: "İtalya", ES: "İspanya",
+  PT: "Portekiz", IE: "İrlanda", DK: "Danimarka", SE: "İsveç", NO: "Norveç", FI: "Finlandiya", PL: "Polonya", CZ: "Çekya", RO: "Romanya", BG: "Bulgaristan",
+  GR: "Yunanistan", RS: "Sırbistan", RU: "Rusya", UA: "Ukrayna", AZ: "Azerbaycan", GE: "Gürcistan", KZ: "Kazakistan", UZ: "Özbekistan", IL: "İsrail",
+  SA: "Suudi Arabistan", AE: "BAE", KW: "Kuveyt", QA: "Katar", BH: "Bahreyn", OM: "Umman", IQ: "Irak", IR: "İran", EG: "Mısır", LY: "Libya", DZ: "Cezayir",
+  MA: "Fas", TN: "Tunus", JO: "Ürdün", LB: "Lübnan", US: "ABD", CA: "Kanada", AU: "Avustralya", JP: "Japonya", CN: "Çin", KR: "Güney Kore", TR: "Türkiye" };
+
+// ─────────── sunucu ───────────
+async function realApi() {
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  const sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
+  async function fn(body) {
+    const { data: { session } } = await sb.auth.getSession();
+    const res = await fetch(`${CFG.supabaseUrl}/functions/v1/shuttle/klinik`, {
+      method: "POST", headers: { Authorization: `Bearer ${session?.access_token}`, apikey: CFG.supabaseAnonKey, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(j.error || `Hata ${res.status}`); e.status = res.status; throw e; }
+    return j;
+  }
+  return {
+    async session() { const { data: { session } } = await sb.auth.getSession(); return session; },
+    async login(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error(error.message); },
+    async logout() { await sb.auth.signOut(); },
+    async changePassword(pw) { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw new Error(error.message); },
+    async isAdmin() { const { data } = await sb.from("admins").select("id").limit(1); return !!data?.length; },
+    me: () => fn({ action: "me" }),
+    list: (from, to) => fn({ action: "list", from, to }).then((x) => x.rows),
+    create: (f) => fn({ action: "create", ...f }),
+    withdraw: (id) => fn({ action: "withdraw", id }),
+    ledger: (month) => fn({ action: "ledger", month }),
+  };
+}
+
+function demoApi() {
+  const t = todayLocal();
+  const at = (d, hm) => new Date(`${addDays(t, d)}T${hm}:00+03:00`).toISOString();
+  let n = 2210;
+  const mk = (o) => ({ id: "r" + (++n), no: n, pax: 1, note: null, flight_no: null, driver: null, can_withdraw: false, created_by: "Elif Hemşire",
+    track: "takip.html?t=demo", customer_phone: null, ...o });
+  const rows = [
+    mk({ status: "tamamlandi", status_text: "Tamamlandı", pickup_at: at(-2, "10:20"), pickup_name: "İstanbul Havalimanı (IST)", dropoff_name: "Hotel Bomonti",
+      customer_name: "Hans Becker", pax: 2, flight_no: "TK1590", price: 60, currency: "EUR",
+      driver: { name: "Emre Şahin", phone: "905321112233", plate: "34 ABC 123", vehicle: "Siyah Mercedes Vito" } }),
+    mk({ status: "alindi", status_text: "Yolda (hasta araçta)", pickup_at: at(0, parts(new Date(Date.now() - 25 * 6e4).toISOString()).time), pickup_name: "Sabiha Gökçen Havalimanı (SAW)",
+      dropoff_name: "Florence Nightingale Hastanesi", customer_name: "Daan de Vries", pax: 1, flight_no: "PC1170", note: "Tekerlekli sandalye",
+      driver: { name: "Kaan Koca", phone: "905339557505", plate: "34 KK 507", vehicle: "Beyaz Ford Tourneo" }, price: 55, currency: "EUR" }),
+    mk({ status: "atandi", status_text: "Şoför atandı", pickup_at: at(1, "08:30"), pickup_name: "Hotel Bomonti", dropoff_name: "Liv Hospital Ulus",
+      customer_name: "Oliver Bennett", pax: 2, driver: { name: "Emre Şahin", phone: "905321112233", plate: "34 ABC 123", vehicle: "Siyah Mercedes Vito" }, price: 35, currency: "EUR" }),
+    mk({ status: "bekliyor", status_text: "Onaylandı · şoför ayarlanıyor", pickup_at: at(1, "15:00"), pickup_name: "Liv Hospital Ulus", dropoff_name: "Hotel Bomonti",
+      customer_name: "Oliver Bennett", pax: 2, can_withdraw: true }),
+    mk({ status: "taslak", status_text: "Onay bekliyor", pickup_at: at(3, "06:45"), pickup_name: "Hotel Bomonti", dropoff_name: "İstanbul Havalimanı (IST)",
+      customer_name: "Sophie Laurent", pax: 1, flight_no: "AF1391", can_withdraw: true, created_by: "Can Yılmaz" }),
+  ];
+  return {
+    async session() { return { user: { email: "elif@mediklinik.com" } }; },
+    async login() {}, async logout() {}, async changePassword() {}, async isAdmin() { return false; },
+    async me() { return { name: "Elif Hemşire", email: "elif@mediklinik.com", agency: "Medi Klinik", company: "İstanbul Demo Transfer", show_ledger: true }; },
+    async list() { return rows.slice(); },
+    async create(f) {
+      const r = mk({ status: "taslak", status_text: "Onay bekliyor", pickup_at: new Date(`${f.date}T${f.time}:00+03:00`).toISOString(), pickup_name: f.pickup, dropoff_name: f.dropoff,
+        customer_name: f.customer_name, pax: Number(f.pax) || 1, flight_no: f.flight || null, note: f.note || null, can_withdraw: true });
+      rows.push(r); return { ok: true, no: r.no, id: r.id, track: r.track };
+    },
+    async withdraw(id) { const r = rows.find((x) => x.id === id); Object.assign(r, { status: "iptal", status_text: "İptal", can_withdraw: false, track: null }); },
+    async ledger(month) {
+      const done = rows.filter((r) => r.status === "tamamlandi" && parts(r.pickup_at).date.startsWith(month));
+      const totals = {}; for (const r of done) totals[r.currency] = (totals[r.currency] || 0) + r.price;
+      return { month, rows: done.map((r) => ({ ...r, passenger_count: r.pax })), totals, unpriced: 0, months: [t.slice(0, 7)] };
+    },
+  };
+}
+
+// ─────────── ekranlar ───────────
+let api, ME = null, tab = "list", range = "up", timer = null, ledgerMonth = todayLocal().slice(0, 7);
+const app = $("#app");
+
+async function boot() {
+  $("#demoBadge").hidden = !DEMO;
+  try { api = DEMO ? demoApi() : await realApi(); }
+  catch (e) { app.innerHTML = `<div class="card login"><b>Bağlantı hatası</b><p class="err">${esc(e.message)}</p></div>`; return; }
+  const s = await api.session().catch(() => null);
+  if (!s) return showLogin();
+  try { ME = await api.me(); }
+  catch (e) {
+    if (e.status === 403 && await api.isAdmin().catch(() => false)) {
+      app.innerHTML = `<div class="card login"><b>Bu bir firma yöneticisi hesabı</b><p class="muted">Klinik paneli klinik personeli içindir.</p><a class="btn primary block" href="./">Yönetim paneline git</a></div>`;
+      return;
+    }
+    await api.logout().catch(() => {});
+    return showLogin(e.message);
+  }
+  $("#hdr").hidden = false;
+  $("#agName").textContent = ME.agency;
+  $("#coName").textContent = `${ME.company || ""} · transfer talepleri`;
+  $("#meBtn").textContent = `👤 ${ME.name.split(/\s+/)[0]}`;
+  $("[data-tab=ledger]").hidden = !ME.show_ledger;
+  go(tab);
+}
+
+function showLogin(error) {
+  $("#hdr").hidden = true;
+  app.innerHTML = `
+    <form class="card login" id="lf">
+      <div class="logo">SP</div>
+      <div><h2 style="margin:0">Klinik paneli</h2><p class="muted" style="margin:4px 0 0">Transfer talebi girin, hastanızın aracını takip edin.</p></div>
+      <label class="fl"><span>E-posta</span><input type="email" name="email" autocomplete="username" required></label>
+      <label class="fl"><span>Şifre</span><input type="password" name="password" autocomplete="current-password" required></label>
+      ${error ? `<p class="err">${esc(error)}</p>` : ""}
+      <button class="btn primary block">Giriş yap</button>
+      <p class="muted" style="font-size:13.5px;margin:0">Şifrenizi unuttuysanız transfer firmanızdan yeni şifre isteyin.</p>
+    </form>`;
+  $("#lf").onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try { await api.login(fd.get("email").trim(), fd.get("password")); boot(); }
+    catch (err) { showLogin(/invalid login/i.test(err.message) ? "E-posta veya şifre hatalı." : err.message); }
+  };
+}
+
+function go(t) {
+  tab = t === "ledger" && !ME?.show_ledger ? "list" : t;
+  clearInterval(timer); timer = null;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  scrollTo(0, 0);
+  ({ list: renderList, new: renderNew, ledger: renderLedger })[tab]();
+}
+document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+
+// ── Talepler ──
+async function renderList(quiet) {
+  if (!quiet) app.innerHTML = `
+    <div class="seg"><button data-r="up" class="${range === "up" ? "on" : ""}">Yaklaşan</button><button data-r="past" class="${range === "past" ? "on" : ""}">Geçmiş</button></div>
+    <div id="lst"><p class="empty">Yükleniyor…</p></div>`;
+  app.querySelectorAll(".seg button").forEach((b) => (b.onclick = () => { range = b.dataset.r; renderList(); }));
+  const t = todayLocal();
+  const [from, to] = range === "up" ? [`${addDays(t, -1)}T21:00:00Z`, `${addDays(t, 120)}T21:00:00Z`] : [`${addDays(t, -60)}T21:00:00Z`, `${addDays(t, -1)}T21:00:00Z`];
+  let rows;
+  try { rows = await api.list(from, to); } catch (e) { $("#lst").innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return; }
+  if (tab !== "list") return;
+  if (range === "up") rows = rows.filter((r) => r.status !== "tamamlandi" || parts(r.pickup_at).date === t);
+  if (range === "past") rows.reverse();
+  if (!rows.length) {
+    $("#lst").innerHTML = `<p class="empty">${range === "up" ? "Yaklaşan transfer yok." : "Son 60 günde transfer yok."}<br><br><button class="btn primary" id="toNew">＋ Yeni talep</button></p>`;
+    $("#toNew").onclick = () => go("new");
+  } else {
+    let html = "", last = "";
+    for (const r of rows) {
+      const p = parts(r.pickup_at);
+      if (p.date !== last) { html += `<div class="day-h">${esc(dayTitle(p.date))}</div>`; last = p.date; }
+      const d = r.driver;
+      html += `
+        <div class="card job">
+          <div><div class="t">${p.time}</div><div class="no">#${r.no}</div></div>
+          <div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="who">${esc(r.customer_name)}</span>${r.pax > 1 ? `<span class="muted">· ${r.pax} kişi</span>` : ""}
+              <span class="chip st-${r.status}" style="margin-left:auto">${esc(r.status_text)}</span></div>
+            <div class="rt">${esc(r.pickup_name)} → ${esc(r.dropoff_name)}</div>
+            <div class="meta">
+              ${r.flight_no ? `<span>✈️ ${esc(r.flight_no)}${r.flight_eta && r.status !== "tamamlandi" ? ` · iniş ${parts(r.flight_eta).time}` : ""}</span>` : ""}
+              ${r.note ? `<span>📝 ${esc(r.note)}</span>` : ""}
+              ${r.created_by ? `<span>👩‍⚕️ ${esc(r.created_by)}</span>` : ""}
+              ${r.price != null ? `<span>💶 ${money(r.price, r.currency)}</span>` : ""}
+            </div>
+            ${d ? `<div class="drv">🚐 <b>${esc(d.name || "Şoför")}</b>${d.phone ? ` · <a href="tel:+${esc(d.phone)}">${esc(prettyPhone(d.phone))}</a>` : ""}${d.vehicle ? ` · ${esc(d.vehicle)}` : ""}${d.plate ? ` · <b>${esc(d.plate)}</b>` : ""}</div>` : ""}
+            <div class="btns">
+              ${r.track && r.status !== "tamamlandi" ? `<a class="btn" href="${esc(r.track)}" target="_blank" rel="noopener">📍 ${r.status === "alindi" ? "Aracı canlı izle" : "Durum / takip"}</a>
+                <button class="btn" data-share="${esc(r.id)}">🔗 Hastayla paylaş</button>` : ""}
+              ${r.can_withdraw ? `<button class="btn danger" data-wd="${esc(r.id)}">Talebi geri çek</button>` : ""}
+            </div>
+          </div>
+        </div>`;
+    }
+    $("#lst").innerHTML = html;
+    $("#lst").querySelectorAll("[data-share]").forEach((b) => (b.onclick = () => share(rows.find((r) => r.id === b.dataset.share))));
+    $("#lst").querySelectorAll("[data-wd]").forEach((b) => (b.onclick = async () => {
+      const r = rows.find((x) => x.id === b.dataset.wd);
+      if (!(await ask(`#${r.no} ${r.customer_name} talebi geri çekilsin mi? Firmaya iptal bildirimi gider.`, "Geri çek", true))) return;
+      try { await api.withdraw(r.id); toast("Talep geri çekildi"); renderList(); } catch (e) { toast(e.message); }
+    }));
+  }
+  clearInterval(timer);
+  timer = setInterval(() => { if (tab === "list" && document.visibilityState === "visible" && !document.querySelector(".sheet-bg")) renderList(true); }, 60000);
+}
+
+async function share(r) {
+  const url = new URL(r.track, location.href).href;
+  const p = parts(r.pickup_at);
+  const text = `${r.customer_name}, transferiniz: ${dayTitle(p.date)} ${p.time} · ${r.pickup_name} → ${r.dropoff_name}. Aracınızı buradan izleyebilirsiniz / Track your car: ${url}`;
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch { /* vazgeçti */ } }
+  try { await navigator.clipboard.writeText(text); toast("Takip mesajı kopyalandı, hastaya WhatsApp'tan gönderin"); }
+  catch { sheet(`<b>Hastaya gönderin</b><textarea readonly rows="4" style="margin-top:8px">${esc(text)}</textarea>`); }
+}
+
+// ── Yeni talep ──
+function renderNew() {
+  const t = todayLocal();
+  const fields = (pfx, req) => `
+    <div class="row2">
+      <label class="fl ${req ? "req" : ""}"><span>Tarih</span><input name="${pfx}date" type="date" min="${t}" ${req ? `value="${t}" required` : ""}></label>
+      <label class="fl ${req ? "req" : ""}"><span>Alış saati</span><input name="${pfx}time" type="time" ${req ? "required" : ""}></label>
+    </div>`;
+  app.innerHTML = `
+    <form class="card f" id="nf" autocomplete="off">
+      <h2 style="margin:0;font-size:19px">Yeni transfer talebi</h2>
+      <p class="muted" style="margin:-6px 0 0;font-size:14px">Talep transfer firmasına gider; onaylayınca kesinleşir, şoför atanınca burada görürsünüz.</p>
+      <label class="fl req"><span>Hasta / yolcu adı soyadı</span><input name="customer_name" required maxlength="80"></label>
+      <div class="row2">
+        <label class="fl"><span>Telefon (WhatsApp)</span><input name="phone" type="tel" placeholder="+49 151 …" maxlength="30"></label>
+        <label class="fl"><span>Uyruk <small>(mesaj dili)</small></span><select name="nationality"><option value="">—</option>
+          ${Object.entries(COUNTRIES).sort((a, b) => a[1].localeCompare(b[1], "tr")).map(([c, n]) => `<option value="${c}">${esc(n)}</option>`).join("")}</select></label>
+      </div>
+      ${fields("", true)}
+      <label class="fl req"><span>Alış yeri</span><input name="pickup" required maxlength="120" placeholder="Sabiha Gökçen Havalimanı, otel adı…"></label>
+      <label class="fl req"><span>Bırakış yeri</span><input name="dropoff" required maxlength="120" placeholder="Hastane / klinik / otel"></label>
+      <div class="row2">
+        <label class="fl"><span>Kişi sayısı</span><input name="pax" type="number" min="1" max="50" value="1"></label>
+        <label class="fl"><span>Uçuş kodu</span><input name="flight" maxlength="10" placeholder="TK1980"></label>
+      </div>
+      <label class="fl"><span>Not <small>(tekerlekli sandalye, refakatçi, bebek koltuğu…)</small></span><textarea name="note" maxlength="300"></textarea></label>
+      <label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="retOn" style="width:auto"> Dönüş transferi de ekle</label>
+      <div class="ret" id="ret" hidden>
+        <b style="font-size:15px">Dönüş <span class="muted" style="font-weight:400">(bırakış yerinden alış yerine)</span></b>
+        ${fields("r_", false)}
+        <label class="fl"><span>Dönüş uçuş kodu</span><input name="r_flight" maxlength="10" placeholder="TK1981"></label>
+      </div>
+      <div class="err" id="err"></div>
+      <button class="btn primary block" id="send">Talebi gönder</button>
+    </form>`;
+  const f = $("#nf");
+  $("#retOn").onchange = (e) => { $("#ret").hidden = !e.target.checked; f.r_date.required = f.r_time.required = e.target.checked; if (e.target.checked && !f.r_date.value) f.r_date.value = f.date.value; };
+  f.customer_name.focus();
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    $("#err").textContent = "";
+    const v = Object.fromEntries(new FormData(f));
+    const base = { customer_name: v.customer_name, phone: v.phone, nationality: v.nationality, pax: v.pax, note: v.note };
+    const go1 = { ...base, date: v.date, time: v.time, pickup: v.pickup, dropoff: v.dropoff, flight: v.flight };
+    const back = $("#retOn").checked ? { ...base, date: v.r_date, time: v.r_time, pickup: v.dropoff, dropoff: v.pickup, flight: v.r_flight } : null;
+    if (back && `${back.date}T${back.time}` <= `${go1.date}T${go1.time}`) return ($("#err").textContent = "Dönüş saati gidişten sonra olmalı");
+    const btn = $("#send"); btn.disabled = true; btn.textContent = "Gönderiliyor…";
+    try {
+      const a = await api.create(go1);
+      let b = null;
+      if (back) { try { b = await api.create(back); } catch (err) { toast(`#${a.no} gönderildi ama dönüş gitmedi: ${err.message}`); } }
+      sheet(`<h2 style="margin:4px 0 8px">✅ Talep gönderildi</h2>
+        <p>#${a.no}${b ? ` ve dönüş #${b.no}` : ""} · ${esc(v.customer_name)}</p>
+        <p class="muted">Firma onaylayınca durum "Onaylandı", şoför atanınca şoför ve araç bilgisi Talepler ekranında görünür.</p>
+        <div class="btns"><button class="btn primary" id="okL">Taleplere dön</button><button class="btn" id="okN">Yeni talep</button></div>`, (el, close) => {
+        $("#okL", el).onclick = () => { close(); range = "up"; go("list"); };
+        $("#okN", el).onclick = () => { close(); renderNew(); };
+      });
+    } catch (err) { $("#err").textContent = err.message; }
+    btn.disabled = false; btn.textContent = "Talebi gönder";
+  };
+}
+
+// ── Cari ──
+async function renderLedger() {
+  app.innerHTML = `<p class="empty">Yükleniyor…</p>`;
+  let d;
+  try { d = await api.ledger(ledgerMonth); } catch (e) { app.innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return; }
+  const [y, m] = d.month.split("-").map(Number);
+  const shift = (k) => { const t = new Date(Date.UTC(y, m - 1 + k, 1)); return t.toISOString().slice(0, 7); };
+  const tot = Object.entries(d.totals).map(([c, v]) => money(v, c)).join(" + ") || "—";
+  app.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+      <button class="btn" data-m="${shift(-1)}">‹</button><b style="font-size:18px">${AY[m - 1]} ${y}</b>
+      <button class="btn" data-m="${shift(1)}" ${d.month >= todayLocal().slice(0, 7) ? "disabled" : ""}>›</button>
+      <button class="btn" id="csv" style="margin-left:auto">⬇️ Excel (CSV)</button>
+    </div>
+    <div class="tot">
+      <div class="card"><div class="k">Tamamlanan transfer</div><div class="v">${d.rows.length}</div></div>
+      <div class="card"><div class="k">Toplam tutar</div><div class="v">${esc(tot)}</div>${d.unpriced ? `<small class="muted">${d.unpriced} işin fiyatı girilmemiş</small>` : ""}</div>
+    </div>
+    <div class="card" style="overflow-x:auto">${d.rows.length ? `<table class="t"><thead><tr><th>Tarih</th><th>Hasta</th><th>Güzergâh</th><th class="n">Tutar</th></tr></thead><tbody>
+      ${d.rows.map((r) => { const p = parts(r.pickup_at); return `<tr><td>${p.date.slice(8)}.${p.date.slice(5, 7)} ${p.time}<br><small class="muted">#${r.no}</small></td>
+        <td>${esc(r.customer_name)}${r.passenger_count > 1 ? ` <small class="muted">· ${r.passenger_count}</small>` : ""}</td>
+        <td>${esc(r.pickup_name)} → ${esc(r.dropoff_name)}</td><td class="n">${r.price != null ? money(r.price, r.currency) : '<span class="muted">—</span>'}</td></tr>`; }).join("")}
+      </tbody></table>` : `<p class="empty">Bu ay tamamlanan transfer yok.</p>`}</div>`;
+  app.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { ledgerMonth = b.dataset.m; renderLedger(); }));
+  $("#csv").onclick = () => {
+    const q = (x) => `"${String(x ?? "").replace(/"/g, '""')}"`;
+    const lines = [["No", "Tarih", "Saat", "Hasta", "Kişi", "Alış", "Bırakış", "Tutar", "Para birimi"].map(q).join(";"),
+      ...d.rows.map((r) => { const p = parts(r.pickup_at); return [r.no, p.date, p.time, r.customer_name, r.passenger_count ?? "", r.pickup_name, r.dropoff_name,
+        r.price != null ? String(r.price).replace(".", ",") : "", r.currency || ""].map(q).join(";"); })];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = `${ME.agency}-cari-${d.month}.csv`.replace(/\s+/g, "-");
+    a.click();
+  };
+}
+
+// ── Hesabım ──
+$("#meBtn").onclick = () => sheet(`
+  <h2 style="margin:4px 0 2px">${esc(ME.name)}</h2>
+  <p class="muted" style="margin:0 0 14px">${esc(ME.email)} · ${esc(ME.agency)}</p>
+  <form id="pwF" style="display:grid;gap:10px">
+    <b>🔑 Şifre değiştir</b>
+    <label class="fl"><span>Yeni şifre (en az 8 karakter)</span><input type="password" name="a" minlength="8" required autocomplete="new-password"></label>
+    <label class="fl"><span>Yeni şifre (tekrar)</span><input type="password" name="b" minlength="8" required autocomplete="new-password"></label>
+    <button class="btn primary block">Kaydet</button>
+  </form>
+  <button class="btn block" id="out" style="margin-top:10px">Çıkış yap</button>`, (el, close) => {
+  $("#pwF", el).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.a.value !== f.b.value) return toast("Şifreler aynı değil");
+    try { await api.changePassword(f.a.value); toast("Şifre değiştirildi"); close(); } catch (err) { toast(err.message); }
+  };
+  $("#out", el).onclick = async () => { close(); await api.logout(); ME = null; boot(); };
+});
+
+boot();
+</script>
+</body>
+</html>
