@@ -184,6 +184,7 @@
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   label.fl { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
   label.fl.req > span::after { content: " *"; color: var(--bad); }
+  input[type="date"], input[type="time"] { cursor: pointer; }
   input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); outline: none; }
   input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .filled { animation: flash 1.2s ease-out; }
@@ -767,6 +768,13 @@ async function realApi() {
     async pickPlace(google, typed) { return fn({ action: "place_pick", google, typed }); },
   };
 }
+
+// Tarih/saat kutusuna tıklayınca takvim/saat seçici doğrudan açılır (elle yazmak gerekmez)
+document.addEventListener("click", (e) => {
+  const el = e.target.closest?.('input[type="date"], input[type="time"]');
+  if (!el || el.disabled || el.readOnly) return;
+  try { el.showPicker?.(); } catch { /* tarayıcı desteklemiyorsa normal davranır */ }
+});
 
 let api;
 const state = { tab: "list", range: "today", draft: null, actRange: "today", actWho: "", view: "list", boardRange: "today" };

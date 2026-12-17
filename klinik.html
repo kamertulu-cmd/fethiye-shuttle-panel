@@ -78,6 +78,7 @@
   form.f { padding: 16px; display: grid; gap: 12px; }
   label.fl { display: grid; gap: 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
   label.fl.req span::after { content: " *"; color: var(--bad); }
+  input[type="date"], input[type="time"] { cursor: pointer; }
   input, select, textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 16px; font-weight: 400; color: var(--ink); }
   textarea { min-height: 70px; resize: vertical; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -158,6 +159,13 @@ const COUNTRIES = { DE: "Almanya", GB: "İngiltere", NL: "Hollanda", FR: "Fransa
   GR: "Yunanistan", RS: "Sırbistan", RU: "Rusya", UA: "Ukrayna", AZ: "Azerbaycan", GE: "Gürcistan", KZ: "Kazakistan", UZ: "Özbekistan", IL: "İsrail",
   SA: "Suudi Arabistan", AE: "BAE", KW: "Kuveyt", QA: "Katar", BH: "Bahreyn", OM: "Umman", IQ: "Irak", IR: "İran", EG: "Mısır", LY: "Libya", DZ: "Cezayir",
   MA: "Fas", TN: "Tunus", JO: "Ürdün", LB: "Lübnan", US: "ABD", CA: "Kanada", AU: "Avustralya", JP: "Japonya", CN: "Çin", KR: "Güney Kore", TR: "Türkiye" };
+
+// Tarih/saat kutusuna tıklayınca takvim/saat seçici doğrudan açılır (elle yazmak gerekmez)
+document.addEventListener("click", (e) => {
+  const el = e.target.closest?.('input[type="date"], input[type="time"]');
+  if (!el || el.disabled || el.readOnly) return;
+  try { el.showPicker?.(); } catch { /* tarayıcı desteklemiyorsa normal davranır */ }
+});
 
 // ─────────── sunucu ───────────
 async function realApi() {
