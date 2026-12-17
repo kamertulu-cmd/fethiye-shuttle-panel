@@ -238,14 +238,8 @@ async function boot() {
   if (!s) return showLogin();
   try { ME = await api.me(); }
   catch (e) {
-    if (e.status === 403 && await api.isAdmin().catch(() => false)) {
-      app.innerHTML = `<div class="card login"><b>Bu tarayıcıda firma yöneticisi hesabı açık</b>
-        <p class="muted" style="margin:0">Klinik paneli klinik personeli içindir. Klinik hesabıyla girmek için önce çıkış yapın.</p>
-        <button class="btn primary block" id="swOut">Çıkış yap, klinik hesabıyla gir</button>
-        <a class="btn block" href="./">Yönetim paneline git</a></div>`;
-      $("#swOut").onclick = async () => { await api.logout().catch(() => {}); showLogin(); };
-      return;
-    }
+    // Bu tarayıcıda firma yöneticisi oturumu açıksa: doğrudan klinik giriş formu (girince yönetici oturumunun yerine geçer)
+    if (e.status === 403 && await api.isAdmin().catch(() => false)) return showLogin(null, "Bu tarayıcıda firma yöneticisi oturumu açık. Klinik hesabınızla giriş yapın.");
     await api.logout().catch(() => {});
     return showLogin(e.message);
   }
@@ -257,7 +251,7 @@ async function boot() {
   go(tab);
 }
 
-function showLogin(error) {
+function showLogin(error, note) {
   $("#hdr").hidden = true;
   app.innerHTML = `
     <form class="card login" id="lf">
@@ -265,6 +259,7 @@ function showLogin(error) {
       <div><h2 style="margin:0">Klinik paneli</h2><p class="muted" style="margin:4px 0 0">Transfer talebi girin, hastanızın aracını takip edin.</p></div>
       <label class="fl"><span>E-posta</span><input type="email" name="email" autocomplete="username" required></label>
       <label class="fl"><span>Şifre</span><input type="password" name="password" autocomplete="current-password" required></label>
+      ${note ? `<p class="muted" style="margin:0;font-size:13.5px;background:var(--warn-soft);color:var(--warn);padding:8px 10px;border-radius:10px">${esc(note)} <a href="./">Yönetim paneli ↗</a></p>` : ""}
       ${error ? `<p class="err">${esc(error)}</p>` : ""}
       <button class="btn primary block">Giriş yap</button>
       <p class="muted" style="font-size:13.5px;margin:0">Şifrenizi unuttuysanız transfer firmanızdan yeni şifre isteyin.</p>
