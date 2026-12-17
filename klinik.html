@@ -239,7 +239,11 @@ async function boot() {
   try { ME = await api.me(); }
   catch (e) {
     if (e.status === 403 && await api.isAdmin().catch(() => false)) {
-      app.innerHTML = `<div class="card login"><b>Bu bir firma yöneticisi hesabı</b><p class="muted">Klinik paneli klinik personeli içindir.</p><a class="btn primary block" href="./">Yönetim paneline git</a></div>`;
+      app.innerHTML = `<div class="card login"><b>Bu tarayıcıda firma yöneticisi hesabı açık</b>
+        <p class="muted" style="margin:0">Klinik paneli klinik personeli içindir. Klinik hesabıyla girmek için önce çıkış yapın.</p>
+        <button class="btn primary block" id="swOut">Çıkış yap, klinik hesabıyla gir</button>
+        <a class="btn block" href="./">Yönetim paneline git</a></div>`;
+      $("#swOut").onclick = async () => { await api.logout().catch(() => {}); showLogin(); };
       return;
     }
     await api.logout().catch(() => {});
