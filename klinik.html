@@ -348,6 +348,7 @@ async function renderList(quiet) {
             <div class="meta">
               ${r.flight_no ? `<span>✈️ ${esc(r.flight_no)}${r.flight_eta && r.status !== "tamamlandi" ? ` · iniş ${parts(r.flight_eta).time}` : ""}</span>` : ""}
               ${r.note ? `<span>📝 ${esc(r.note)}</span>` : ""}
+              ${r.shared ? `<span title="Firma bu transferi başka yolcularla aynı araçta planladı">🔗 Paylaşımlı araç</span>` : ""}
               ${r.created_by ? `<span>👩‍⚕️ ${esc(r.created_by)}</span>` : ""}
               ${r.price != null ? `<span>💶 ${money(r.price, r.currency)}</span>` : ""}
             </div>

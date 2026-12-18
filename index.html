@@ -90,6 +90,26 @@
   .st-alindi { background: var(--accent-soft); color: var(--accent); }
   .st-tamamlandi { background: var(--ok-soft); color: var(--ok); }
   .st-iptal { background: var(--bad-soft); color: var(--bad); text-decoration: line-through; }
+  .st-birlesti { background: var(--accent-soft); color: var(--accent); }
+  .chip.ride { background: var(--accent); color: var(--accent-ink); }
+  /* birleşik araç */
+  .res.merged { opacity: .6; }
+  .res.pick { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .res.nopick { opacity: .45; cursor: not-allowed; }
+  .res .msel { width: 20px; height: 20px; margin-top: 6px; accent-color: var(--accent); pointer-events: none; }
+  .mtool { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: -4px 0 10px; }
+  .mbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 15;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; display: flex; gap: 10px; align-items: center;
+    box-shadow: 0 8px 28px rgba(0,0,0,.25); width: min(560px, calc(100vw - 24px)); }
+  @media (min-width: 900px) { .mbar { bottom: 20px; } }
+  .mbar b { flex: 1; }
+  .mpt { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .mpt .mk { font-size: 12px; font-weight: 700; padding: 3px 6px; border-radius: 8px; text-align: center; }
+  .mpt .mk.pickup { background: var(--ok-soft); color: var(--ok); } .mpt .mk.dropoff { background: var(--warn-soft); color: var(--warn); }
+  .mpt .mv { display: flex; gap: 4px; } .mpt .mv button { width: 36px; padding: 6px 0; }
+  .mpt.same { border-top: 1px dashed var(--line); }
+  .ride-box { display: grid; gap: 6px; margin: 10px 0; padding: 12px; }
+  .ride-box .rj { display: flex; gap: 8px; align-items: baseline; cursor: pointer; font-size: 14px; }
   .day-h { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 16px 2px 8px; }
   .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
 
@@ -338,7 +358,7 @@ const dayTitle = (date) => {
   if (date === addDays(t, -1)) return `Dün · ${base}`;
   return base;
 };
-const STATUS = { taslak: "Taslak", bekliyor: "Havuzda", atandi: "Atandı", alindi: "Yolda", tamamlandi: "Tamamlandı", iptal: "İptal" };
+const STATUS = { taslak: "Taslak", bekliyor: "Havuzda", atandi: "Atandı", alindi: "Yolda", tamamlandi: "Tamamlandı", iptal: "İptal", birlesti: "Birleşik araçta" };
 // Yolcu kartı: uyruk → mesaj dili (sunucudaki passenger.ts ile aynı kural; desteklenmeyen uyruk İngilizce)
 const COUNTRIES = {"TR": "Türkiye", "CY": "Kıbrıs", "AZ": "Azerbaycan", "GB": "Birleşik Krallık", "IE": "İrlanda", "US": "ABD", "CA": "Kanada", "AU": "Avustralya", "NZ": "Yeni Zelanda", "ZA": "Güney Afrika", "DE": "Almanya", "AT": "Avusturya", "CH": "İsviçre", "NL": "Hollanda", "BE": "Belçika", "LU": "Lüksemburg", "FR": "Fransa", "IT": "İtalya", "ES": "İspanya", "PT": "Portekiz", "MT": "Malta", "SE": "İsveç", "NO": "Norveç", "DK": "Danimarka", "FI": "Finlandiya", "IS": "İzlanda", "EE": "Estonya", "LV": "Letonya", "LT": "Litvanya", "PL": "Polonya", "CZ": "Çekya", "SK": "Slovakya", "HU": "Macaristan", "SI": "Slovenya", "HR": "Hırvatistan", "BA": "Bosna-Hersek", "RS": "Sırbistan", "ME": "Karadağ", "AL": "Arnavutluk", "XK": "Kosova", "MK": "Kuzey Makedonya", "RO": "Romanya", "MD": "Moldova", "BG": "Bulgaristan", "GR": "Yunanistan", "RU": "Rusya", "UA": "Ukrayna", "BY": "Belarus", "GE": "Gürcistan", "AM": "Ermenistan", "KZ": "Kazakistan", "UZ": "Özbekistan", "KG": "Kırgızistan", "TM": "Türkmenistan", "TJ": "Tacikistan", "IR": "İran", "AF": "Afganistan", "IQ": "Irak", "SY": "Suriye", "SA": "Suudi Arabistan", "AE": "BAE", "KW": "Kuveyt", "QA": "Katar", "BH": "Bahreyn", "OM": "Umman", "YE": "Yemen", "JO": "Ürdün", "LB": "Lübnan", "PS": "Filistin", "IL": "İsrail", "EG": "Mısır", "LY": "Libya", "DZ": "Cezayir", "MA": "Fas", "TN": "Tunus", "SD": "Sudan", "NG": "Nijerya", "SN": "Senegal", "IN": "Hindistan", "PK": "Pakistan", "BD": "Bangladeş", "CN": "Çin", "TW": "Tayvan", "HK": "Hong Kong", "JP": "Japonya", "KR": "Güney Kore", "ID": "Endonezya", "MY": "Malezya", "SG": "Singapur", "TH": "Tayland", "VN": "Vietnam", "PH": "Filipinler", "BR": "Brezilya", "MX": "Meksika", "AR": "Arjantin", "CO": "Kolombiya", "CL": "Şili", "PE": "Peru"};
 const LANGS = {"tr": "Türkçe", "en": "İngilizce", "ar": "Arapça", "ru": "Rusça", "de": "Almanca", "fr": "Fransızca", "es": "İspanyolca", "fa": "Farsça", "it": "İtalyanca", "nl": "Felemenkçe", "pt_PT": "Portekizce (Portekiz)", "pt_BR": "Portekizce (Brezilya)", "pl": "Lehçe", "uk": "Ukraynaca", "az": "Azerbaycan Türkçesi", "ka": "Gürcüce", "he": "İbranice", "el": "Yunanca", "ro": "Rumence", "bg": "Bulgarca", "sr": "Sırpça", "hr": "Hırvatça", "sq": "Arnavutça", "mk": "Makedonca", "hu": "Macarca", "cs": "Çekçe", "sk": "Slovakça", "sl": "Slovence", "sv": "İsveççe", "nb": "Norveççe", "da": "Danca", "fi": "Fince", "et": "Estonca", "lv": "Letonca", "lt": "Litvanca", "kk": "Kazakça", "uz": "Özbekçe", "zh_CN": "Çince", "ja": "Japonca", "ko": "Korece", "hi": "Hintçe", "ur": "Urduca", "bn": "Bengalce", "id": "Endonezce", "ms": "Malayca", "th": "Tayca", "vi": "Vietnamca"};
@@ -620,6 +640,28 @@ function demoApi() {
     async clinicUserActive(id, active) { demoClinicUsers.find((u) => u.id === id).active = active; },
     async demoFlight() { return { ok: true, warnings: [] }; },
     async linked() { return []; },
+    async reservation(id) { const r = res.find((x) => x.id === id); return r ? withDriver(r) : null; },
+    async rideJobs(id) { return res.filter((x) => x.merged_into === id).map(withDriver); },
+    async merge(b) {
+      const jobs = b.ids.map((id) => res.find((x) => x.id === id));
+      const pt = (p) => { const j = jobs.find((x) => x.id === p.id); return p.kind === "pickup" ? { n: j.pickup_name, lat: j.pickup_lat, lng: j.pickup_lng, w: j } : { n: j.dropoff_name, lat: j.dropoff_lat, lng: j.dropoff_lng, w: j }; };
+      const pts = []; for (const p of b.order) { const x = pt(p), l = pts[pts.length - 1], lab = `${x.w.customer_name}${x.w.passenger_count ? ` (${x.w.passenger_count})` : ""} ${p.kind === "pickup" ? "biner" : "iner"}`;
+        if (l && l.n === x.n) l.who.push(lab); else pts.push({ ...x, who: [lab] }); }
+      const ride = mk({ pickup_at: jobs.map((j) => j.pickup_at).sort()[0], from: { name: pts[0].n, lat: pts[0].lat, lng: pts[0].lng }, to: { name: pts[pts.length - 1].n, lat: pts[pts.length - 1].lat, lng: pts[pts.length - 1].lng },
+        customer_name: jobs.map((j) => j.customer_name).join(" + "), passenger_count: jobs.reduce((t, j) => t + (j.passenger_count || 0), 0) || null,
+        driver_fee: b.fee != null && b.fee !== "" ? Number(b.fee) : Math.max(...jobs.map((j) => j.driver_fee || 0)), merged_count: jobs.length,
+        stops: pts.slice(1, -1).map((x) => ({ name: x.n, lat: x.lat, lng: x.lng, who: x.who.join(" · ") })),
+        note: `🔗 Birleşik araç: ${jobs.map((j) => "#" + j.no + " " + j.customer_name).join(", ")}\nAlışta: ${pts[0].who.join(" · ")}`,
+        driver_id: b.send && b.driver_id ? b.driver_id : null, status: !b.send ? "taslak" : b.driver_id ? "atandi" : "bekliyor" });
+      res.push(ride);
+      for (const j of jobs) { j.merge_prev = { driver_fee: j.driver_fee }; j.status = "birlesti"; j.merged_into = ride.id; j.driver_id = null; j.driver_fee = 0; }
+      await wait(500); return { ok: true, id: ride.id, no: ride.no, status: ride.status, warnings: [] };
+    },
+    async unmerge(id) {
+      const ride = res.find((x) => x.id === id), kids = res.filter((x) => x.merged_into === id);
+      for (const j of kids) { j.status = "taslak"; j.merged_into = null; j.driver_fee = j.merge_prev?.driver_fee ?? j.driver_fee; }
+      res.splice(res.indexOf(ride), 1); await wait(400); return { ok: true, nos: kids.map((k) => k.no) };
+    },
     async setCompany(id, name) { demoCompany.name = name; },
     async setCompanySettings(id, patch) { Object.assign(demoCompany, patch); },
     async passengers() { return demoPassengers.slice().sort((a, b) => a.full_name.localeCompare(b.full_name, "tr")); },
@@ -736,6 +778,16 @@ async function realApi() {
       return must(await sb.from("reservations").select("id, no, pickup_at, status, return_of").or(ors.join(",")));
     },
     async cancel(id) { await fn({ action: "cancel", id }); },
+    async reservation(id) {
+      const { data } = await sb.from("reservations").select("*, driver:drivers!reservations_driver_id_fkey(id, full_name, phone), agency:agencies(name)").eq("id", id).maybeSingle();
+      return data;
+    },
+    async rideJobs(id) {
+      return must(await sb.from("reservations").select("*, driver:drivers!reservations_driver_id_fkey(id, full_name, phone), agency:agencies(name)")
+        .eq("merged_into", id).order("pickup_at"));
+    },
+    async merge(b) { return fn({ action: "merge", ...b }); },
+    async unmerge(id) { return fn({ action: "unmerge", id }); },
     async repool(id, fee) { await fn({ action: "repool", id, fee }); },
     async ledger(driverId) {
       return must(await sb.from("ledger_entries").select("*").eq("driver_id", driverId).order("created_at", { ascending: false }).limit(200));
@@ -877,6 +929,8 @@ function showLogin(error) {
 
 function go(tab) {
   if (!tabAllowed(tab)) tab = "list";
+  document.querySelector(".mbar")?.remove();
+  if (tab !== "list") state.merging = false;
   state.tab = tab;
   clearInterval(refreshTimer); refreshTimer = null;
   document.querySelectorAll("nav.tabs button, #topNav button").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
@@ -914,27 +968,39 @@ async function renderList() {
       ${[["today", "Bugün"], ["tomorrow", "Yarın"], ["week", "7 gün"], ["past", "Geçmiş"]]
         .map(([k, l]) => `<button data-r="${k}" class="${state.range === k ? "on" : ""}">${l}</button>`).join("")}
     </div>
+    ${CAN.ops && state.range !== "past" ? `<div class="mtool"><button class="btn ${state.merging ? "primary" : ""}" id="mTog">${state.merging ? "✕ Birleştirmeyi bırak" : "🔗 İşleri tek araçta birleştir"}</button>
+      ${state.merging ? '<small class="muted">Aynı araçta gidecek işlere dokunarak seçin (en az 2).</small>' : ""}</div>` : ""}
     <div id="lst"><p class="empty">Yükleniyor…</p></div>`;
   app.querySelectorAll(".seg button").forEach((x) => (x.onclick = () => { state.range = x.dataset.r; renderList(); }));
+  const mTog = $("#mTog");
+  if (mTog) mTog.onclick = () => { state.merging = !state.merging; state.sel = new Set(); renderList(); };
+  if (!state.sel) state.sel = new Set();
+  document.querySelector(".mbar")?.remove();
   let rows;
   try { rows = await api.reservations(localToIso(a, "00:00"), localToIso(b, "00:00")); }
   catch (e) { $("#lst").innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return; }
   if (state.range === "past") rows.reverse();
   if (!rows.length) { $("#lst").innerHTML = `<p class="empty">Bu aralıkta transfer yok.${CAN.ops ? `<br><br><button class="btn primary" id="toNew">＋ Yeni rezervasyon</button>` : ""}</p>`; const tn = $("#toNew"); if (tn) tn.onclick = () => go("new"); return; }
   let html = "", lastDay = "";
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const merging = !!state.merging && CAN.ops && state.range !== "past";
   for (const r of rows) {
     const { date, time } = localParts(r.pickup_at);
     if (date !== lastDay) { html += `<div class="day-h">${esc(dayTitle(date))}</div>`; lastDay = date; }
+    const ride = r.status === "birlesti" ? byId.get(r.merged_into) : null;
+    const can = canMerge(r), picked = state.sel.has(r.id);
     html += `
-      <div class="card res" data-id="${esc(r.id)}" tabindex="0">
-        <div><div class="time">${time}</div><div class="no">#${r.no}</div></div>
+      <div class="card res ${r.status === "birlesti" ? "merged" : ""} ${merging ? (can ? (picked ? "pick" : "") : "nopick") : ""}" data-id="${esc(r.id)}" tabindex="0">
+        <div><div class="time">${time}</div><div class="no">#${r.no}</div>${merging && can ? `<input type="checkbox" class="msel" ${picked ? "checked" : ""} tabindex="-1">` : ""}</div>
         <div>
           <div class="route">${esc(r.pickup_name)}${viaHtml(r, '<span class="arrow">→</span>')}<span class="arrow">→</span>${esc(r.dropoff_name)}</div>
           <div class="meta">
-            <span class="chip st-${r.status}">${STATUS[r.status]}</span>
+            <span class="chip st-${r.status}">${r.status === "birlesti" ? `🔗 ${ride ? "#" + ride.no + " aracında" : "Birleşik araçta"}` : STATUS[r.status]}</span>
+            ${r.merged_count ? `<span class="chip ride">🔗 Birleşik · ${r.merged_count} iş</span>` : ""}
             <span>👤 ${esc(r.customer_name)}${r.passenger_count ? ` · ${r.passenger_count} kişi` : ""}</span>
-            <span>🚐 ${esc(r.driver?.full_name || (r.status === "bekliyor" ? "Havuzda bekliyor" : "—"))}</span>
-            <span>💰 ${fee(r)}${CAN.money && r.customer_price != null ? ` · 💵 ${money(r.customer_price, r.customer_currency)}` : ""}</span>
+            <span>🚐 ${esc((ride ? ride.driver?.full_name : r.driver?.full_name) || ((ride || r).status === "bekliyor" ? "Havuzda bekliyor" : "—"))}</span>
+            ${r.status === "birlesti" ? (CAN.money && r.customer_price != null ? `<span>💵 ${money(r.customer_price, r.customer_currency)}</span>` : "")
+              : `<span>💰 ${fee(r)}${CAN.money && r.customer_price != null ? ` · 💵 ${money(r.customer_price, r.customer_currency)}` : ""}</span>`}
             ${r.agency_id ? `<span>🏥 ${esc(agencyName(r))}</span>` : ""}
             ${r.distance_km != null ? `<span>🛣️ ${kmText(r)}</span>` : ""}
             ${flightChip(r)}
@@ -943,7 +1009,98 @@ async function renderList() {
       </div>`;
   }
   $("#lst").innerHTML = html;
-  $("#lst").querySelectorAll(".res").forEach((el) => (el.onclick = () => openReservation(rows.find((r) => r.id === el.dataset.id))));
+  $("#lst").querySelectorAll(".res").forEach((el) => (el.onclick = () => {
+    const r = rows.find((x) => x.id === el.dataset.id);
+    if (!merging) return openReservation(r);
+    if (!canMerge(r)) return toast(r.status === "birlesti" ? "Bu iş zaten birleşik bir araçta" : r.merged_count ? "Birleşik sürüş tekrar birleştirilemez"
+      : stopsOf(r).length ? "Ara duraklı iş birleştirilemez" : "Müşteri alınmış, biten veya iptal edilen iş birleştirilemez");
+    if (state.sel.has(r.id)) state.sel.delete(r.id); else if (state.sel.size >= 6) return toast("Tek araçta en fazla 6 iş"); else state.sel.add(r.id);
+    renderList();
+  }));
+  if (merging) {
+    const n = state.sel.size;
+    const bar = document.createElement("div"); bar.className = "mbar";
+    bar.innerHTML = `<b>${n ? `${n} iş seçildi` : "İş seçin"}</b><button class="btn" id="mClr">Vazgeç</button>
+      <button class="btn primary" id="mGo" ${n < 2 ? "disabled" : ""}>Tek araçta birleştir</button>`;
+    document.body.append(bar);
+    $("#mClr", bar).onclick = () => { state.merging = false; state.sel = new Set(); bar.remove(); renderList(); };
+    $("#mGo", bar).onclick = () => openMerge(rows.filter((r) => state.sel.has(r.id)));
+  }
+}
+
+/** Birleştirilebilir iş: henüz yolda olmayan, ara duraksız, kendisi birleşik olmayan */
+const canMerge = (r) => ["taslak", "bekliyor", "atandi"].includes(r.status) && !r.merged_count && !stopsOf(r).length;
+
+/** Birleştirme penceresi: biniş/iniş sırası, km ve hak ediş, şoför */
+async function openMerge(jobs) {
+  const [allDrivers, co] = await Promise.all([api.drivers(), api.company().catch(() => null)]);
+  const drivers = allDrivers.filter((d) => d.active);
+  const pool = drivers.filter((d) => d.in_pool).length;
+  const sorted = jobs.slice().sort((a, b) => a.pickup_at.localeCompare(b.pickup_at));
+  let order = [...sorted.map((j) => ({ id: j.id, kind: "pickup" })), ...sorted.map((j) => ({ id: j.id, kind: "dropoff" }))];
+  const J = new Map(jobs.map((j) => [j.id, j]));
+  const P = (p) => { const j = J.get(p.id); return p.kind === "pickup" ? { name: j.pickup_name, lat: j.pickup_lat, lng: j.pickup_lng } : { name: j.dropoff_name, lat: j.dropoff_lat, lng: j.dropoff_lng }; };
+  const same = (a, b) => a.name.toLocaleLowerCase("tr") === b.name.toLocaleLowerCase("tr");
+  const cur = jobs.find((j) => Number(j.driver_fee))?.driver_fee_currency || co?.fee_currency || "TRY";
+  let feeTouched = false, distSeq = 0;
+  sheet(`
+    <h2 style="margin-top:8px">🔗 Tek araçta birleştir · ${jobs.length} iş</h2>
+    <small class="muted">Biniş ve inişleri aracın gideceği sıraya koyun (↑ ↓). Aynı yerdeki ardışık noktalar tek durak olur. Şoföre tek iş ve tek hak ediş gider; her yolcuya kendi dilinde şoför bilgisi gider.</small>
+    <div id="mPts" style="margin:10px 0"></div>
+    <p class="err" id="mErr" hidden></p>
+    <div class="km-box" id="mKm" hidden></div>
+    <div class="row2">
+      <label class="fl"><span>Şoför hak edişi (${CUR[cur] || cur}) <small>(boşsa otomatik)</small></span><input id="mFee" type="number" min="0" step="10" inputmode="decimal"></label>
+      <label class="fl"><span>Şoför</span><select id="mDrv">
+        <option value="">Havuza gönder (${pool} şoför)</option>
+        ${drivers.map((d) => `<option value="${esc(d.id)}">${esc(d.full_name)}</option>`).join("")}
+        <option value="__draft">Taslak bırak, sonra gönderirim</option></select></label>
+    </div>
+    <button class="btn primary block" id="mOk">Birleştir ve gönder</button>
+  `, (el, close) => {
+    const draw = () => {
+      const pts = order.map(P);
+      $("#mPts", el).innerHTML = order.map((p, i) => { const j = J.get(p.id), x = pts[i];
+        return `<div class="mpt ${i && same(pts[i - 1], x) ? "same" : ""}">
+          <span class="mk ${p.kind}">${p.kind === "pickup" ? "▲ Biner" : "▼ İner"}</span>
+          <div><b>${esc(x.name)}</b><br><small class="muted">#${j.no} · ${esc(j.customer_name)}${j.passenger_count ? ` (${j.passenger_count})` : ""} · ${localParts(j.pickup_at).time}${j.agency_id ? " · 🏥 " + esc(agencyName(j)) : ""}</small></div>
+          <span class="mv"><button class="btn" data-up="${i}" ${i ? "" : "disabled"} aria-label="Yukarı">↑</button><button class="btn" data-dn="${i}" ${i < order.length - 1 ? "" : "disabled"} aria-label="Aşağı">↓</button></span>
+        </div>`; }).join("");
+      el.querySelectorAll("[data-up]").forEach((b) => (b.onclick = () => { const i = +b.dataset.up; [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); }));
+      el.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = () => { const i = +b.dataset.dn; [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); }));
+      const bad = jobs.filter((j) => order.findIndex((p) => p.id === j.id && p.kind === "pickup") > order.findIndex((p) => p.id === j.id && p.kind === "dropoff"));
+      const err = $("#mErr", el);
+      err.hidden = !bad.length; err.textContent = bad.length ? `${bad.map((j) => "#" + j.no).join(", ")}: yolcu inmeden önce binmeli.` : "";
+      $("#mOk", el).disabled = !!bad.length;
+      if (!bad.length) updateKm(pts);
+    };
+    const updateKm = async (pts) => {
+      const box = $("#mKm", el), seq = ++distSeq;
+      const uniq = pts.filter((x, i) => !i || !same(pts[i - 1], x));
+      if (uniq.length < 2 || !uniq.every((x) => x.lat != null && x.lng != null)) { box.hidden = false; box.textContent = "Bazı yerlerin konumu yok: km hesaplanamadı, hak edişi elle girin."; return; }
+      try {
+        const d = await api.distance(uniq[0], uniq[uniq.length - 1], uniq.slice(1, -1));
+        if (seq !== distSeq) return;
+        box.hidden = false;
+        box.innerHTML = `🛣️ ${String(d.km).replace(".", ",")} km · ~${d.min} dk · ${uniq.length - 2} ara durak${d.fee != null ? ` · önerilen hak ediş <b>${money(d.fee, d.fee_currency)}</b>` : ""}`;
+        if (!feeTouched && d.fee != null) $("#mFee", el).value = d.fee;
+      } catch { box.hidden = true; }
+    };
+    $("#mFee", el).oninput = () => { feeTouched = true; };
+    $("#mDrv", el).onchange = (e) => { $("#mOk", el).textContent = e.target.value === "__draft" ? "Birleştir (taslak)" : "Birleştir ve gönder"; };
+    draw();
+    $("#mOk", el).onclick = async () => {
+      const drv = $("#mDrv", el).value, fee = $("#mFee", el).value.trim();
+      const btn = $("#mOk", el); btn.disabled = true; btn.textContent = "Birleştiriliyor…";
+      try {
+        const out = await api.merge({ ids: jobs.map((j) => j.id), order, fee: fee === "" ? null : Number(fee),
+          driver_id: drv && drv !== "__draft" ? drv : null, send: drv !== "__draft" });
+        const w = out.warnings || [];
+        toast(`🔗 #${out.no} birleşik sürüş ${out.status === "atandi" ? "şoföre gönderildi ✅" : out.status === "bekliyor" ? "havuza gönderildi 📣" : "taslak olarak açıldı"}` + (w.length ? " ⚠️ " + w.join(" ") : ""));
+        close(); state.merging = false; state.sel = new Set(); document.querySelector(".mbar")?.remove(); refreshList();
+      } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = "Birleştir ve gönder"; }
+    };
+  });
 }
 
 // ───── Operasyon ekranı (masaüstü) ─────
@@ -967,7 +1124,7 @@ async function renderOps() {
   if (!rows) return;
   if (state.tab !== "list" || state.view !== "ops") return;
   const pasMap = new Map(pas.map((p) => [p.id, p]));
-  const live = rows.filter((r) => r.status !== "iptal");
+  const live = rows.filter((r) => !["iptal", "birlesti"].includes(r.status));
   const waiting = live.filter((r) => ["taslak", "bekliyor"].includes(r.status));
   const onRoad = live.filter((r) => r.status === "alindi");
   const alerts = live.filter(flightBad);
@@ -1103,6 +1260,7 @@ async function renderBoard() {
   ]).catch((e) => { app.innerHTML = `<p class="empty err">${esc(e.message)}</p>`; return []; });
   if (!rows) return;
   if (state.tab !== "list" || state.view !== "board") return;
+  rows.splice(0, rows.length, ...rows.filter((r) => r.status !== "birlesti"));
   const pasMap = new Map(pas.map((p) => [p.id, p]));
   const cols = [
     ["Şoför bekliyor", rows.filter((r) => ["taslak", "bekliyor"].includes(r.status))],
@@ -1164,17 +1322,26 @@ async function renderBoard() {
 }
 
 async function openReservation(r) {
-  const [allDrivers, hist, pas, co, links] = await Promise.all([api.drivers(), api.history(r.id).catch(() => []),
+  if (!r) return;
+  const [allDrivers, hist, pas, co, links, ride, kids] = await Promise.all([api.drivers(), api.history(r.id).catch(() => []),
     r.passenger_id ? api.passengers().then((l) => l.find((p) => p.id === r.passenger_id)).catch(() => null) : null,
-    api.company().catch(() => null), api.linked(r).catch(() => [])]);
+    api.company().catch(() => null), api.linked(r).catch(() => []),
+    r.merged_into ? api.reservation(r.merged_into).catch(() => null) : null,
+    r.merged_count ? api.rideJobs(r.id).catch(() => []) : []]);
   const outbound = links.find((x) => x.id === r.return_of), back = links.find((x) => x.return_of === r.id);
   const tripTxt = (x) => { const p = localParts(x.pickup_at); return `#${x.no} · ${esc(dayTitle(p.date))} ${p.time}`; };
   const drivers = allDrivers.filter((d) => d.active);
-  const open = !["tamamlandi", "iptal"].includes(r.status);
+  const open = !["tamamlandi", "iptal", "birlesti"].includes(r.status);
   const { date, time } = localParts(r.pickup_at);
   sheet(`
     <h2>#${r.no} · ${esc(r.customer_name)}</h2>
-    <span class="chip st-${r.status}">${STATUS[r.status]}</span>
+    <span class="chip st-${r.status}">${STATUS[r.status]}</span>${r.merged_count ? ` <span class="chip ride">🔗 Birleşik · ${r.merged_count} iş</span>` : ""}
+    ${ride ? `<div class="card ride-box"><b>🔗 Bu iş #${ride.no} numaralı birleşik araçta gidiyor</b>
+      <small class="muted">Şoför, durum ve hak ediş o sürüşten yönetilir (şu an: ${STATUS[ride.status]}${ride.driver?.full_name ? " · " + esc(ride.driver.full_name) : ""}). Bu işin yolcusu, fiyatı ve kliniği kendinde kalır.</small>
+      <button class="btn" id="toRide">Sürüşü aç →</button></div>` : ""}
+    ${kids.length ? `<div class="card ride-box"><b>🔗 Bu araçta giden işler (${kids.length})</b>
+      ${kids.map((k) => `<div class="rj" data-kid="${esc(k.id)}"><b>#${k.no}</b><span>${esc(k.customer_name)}${k.passenger_count ? ` (${k.passenger_count})` : ""} · ${esc(k.pickup_name)} → ${esc(k.dropoff_name)}${k.agency_id ? " · 🏥 " + esc(agencyName(k)) : ""}${CAN.money && k.customer_price != null ? " · 💵 " + money(k.customer_price, k.customer_currency) : ""}</span></div>`).join("")}
+      ${["taslak", "bekliyor", "atandi"].includes(r.status) && CAN.ops ? `<button class="btn" id="unmerge">✂️ Ayır: işler ayrı ayrı taslağa döner</button>` : ""}</div>` : ""}
     <dl class="kv">
       <dt>Alış saati</dt><dd>${esc(dayTitle(date))} · <b>${time}</b></dd>
       <dt>Alış</dt><dd><a href="${maps(r.pickup_name, r.pickup_lat, r.pickup_lng)}" target="_blank" rel="noopener">${esc(r.pickup_name)} ↗</a></dd>
@@ -1185,7 +1352,7 @@ async function openReservation(r) {
       ${pas ? `<dt>Yolcu kartı</dt><dd><a href="#" id="toPas">${flag(pas.nationality)} ${esc(pas.full_name)}</a> <small class="muted">· mesaj dili: ${LANGS[langOf(pas)]}</small></dd>` : ""}
       ${r.flight_no ? `<dt>Uçuş</dt><dd>${flightChip(r)}${r.flight_status ? ` <small class="muted">${esc(FLIGHT_TR[r.flight_status] || r.flight_status)}</small>` : ""}</dd>` : ""}
       ${r.distance_km != null ? `<dt>Mesafe</dt><dd>${kmText(r)}${r.distance_source === "tahmin" ? ' <small class="muted">(tahmini)</small>' : ""}</dd>` : ""}
-      ${r.note ? `<dt>Not</dt><dd>${esc(r.note)}</dd>` : ""}
+      ${r.note ? `<dt>Not</dt><dd style="white-space:pre-line">${esc(r.note)}</dd>` : ""}
       ${outbound ? `<dt>Gidiş işi</dt><dd>${tripTxt(outbound)}</dd>` : ""}
       ${back ? `<dt>Dönüş işi</dt><dd>${tripTxt(back)}</dd>` : ""}
       <dt>Tabela</dt><dd><a href="${esc(signUrl(r, co?.name))}" target="_blank" rel="noopener">🪧 Karşılama tabelasını aç ↗</a></dd>
@@ -1230,6 +1397,14 @@ async function openReservation(r) {
     }).join("")}</div>` : ""}
   `, (el, close) => {
     const tp = $("#toPas", el); if (tp) tp.onclick = (e) => { e.preventDefault(); close(); openPassenger(pas); };
+    const tr = $("#toRide", el); if (tr) tr.onclick = () => { close(); openReservation(ride); };
+    el.querySelectorAll("[data-kid]").forEach((x) => (x.onclick = () => { close(); openReservation(kids.find((k) => k.id === x.dataset.kid)); }));
+    const um = $("#unmerge", el);
+    if (um) um.onclick = async () => {
+      const sent = r.status !== "taslak";
+      if (!(await ask(`#${r.no} ayrılsın mı? ${kids.map((k) => "#" + k.no).join(", ")} işleri kendi hak edişleriyle taslağa döner${sent ? "; şoföre/havuza bu sürüşün iptal edildiği bildirilir" : ""}. Sonra her birini ayrı gönderirsiniz.`, "Ayır", true))) return;
+      try { const out = await api.unmerge(r.id); toast(`Ayrıldı: ${out.nos.map((n) => "#" + n).join(", ")} taslağa döndü`); close(); refreshList(); } catch (e) { toast(e.message); }
+    };
     if (!open || !CAN.ops) return;
     el.querySelectorAll("[data-fl]").forEach((b) => (b.onclick = async () => {
       b.disabled = true;
@@ -1812,6 +1987,7 @@ function editDriver(d) {
 
 // ───── Hareketler ─────
 const ACTIONS = {
+  birlestir: ["🔗", "işleri tek araçta birleştirdi"], ayir: ["✂️", "birleşik sürüşü ayırdı"],
   demo_sifirla: ["🧪", "demoyu sıfırladı"],
   yolcuya_takip: ["📍", "yolcuya canlı takip linki"],
   ajans_talep: ["🏥", "klinik talebi"],
