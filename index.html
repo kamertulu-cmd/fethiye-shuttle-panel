@@ -106,6 +106,7 @@
   .mpt { display: grid; grid-template-columns: 74px 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
   .mpt .mk { font-size: 12px; font-weight: 700; padding: 3px 6px; border-radius: 8px; text-align: center; }
   .mpt .mk.pickup { background: var(--ok-soft); color: var(--ok); } .mpt .mk.dropoff { background: var(--warn-soft); color: var(--warn); }
+  .mpt .mk.stop { background: var(--accent-soft); color: var(--accent); }
   .mpt .mv { display: flex; gap: 4px; } .mpt .mv button { width: 36px; padding: 6px 0; }
   .mpt.same { border-top: 1px dashed var(--line); }
   .ride-box { display: grid; gap: 6px; margin: 10px 0; padding: 12px; }
@@ -644,8 +645,9 @@ function demoApi() {
     async rideJobs(id) { return res.filter((x) => x.merged_into === id).map(withDriver); },
     async merge(b) {
       const jobs = b.ids.map((id) => res.find((x) => x.id === id));
-      const pt = (p) => { const j = jobs.find((x) => x.id === p.id); return p.kind === "pickup" ? { n: j.pickup_name, lat: j.pickup_lat, lng: j.pickup_lng, w: j } : { n: j.dropoff_name, lat: j.dropoff_lat, lng: j.dropoff_lng, w: j }; };
-      const pts = []; for (const p of b.order) { const x = pt(p), l = pts[pts.length - 1], lab = `${x.w.customer_name}${x.w.passenger_count ? ` (${x.w.passenger_count})` : ""} ${p.kind === "pickup" ? "biner" : "iner"}`;
+      const pt = (p) => { const j = jobs.find((x) => x.id === p.id); if (p.kind === "stop") { const x = stopsOf(j)[p.i]; return { n: x.name, lat: x.lat, lng: x.lng, w: j, sw: x.who }; }
+        return p.kind === "pickup" ? { n: j.pickup_name, lat: j.pickup_lat, lng: j.pickup_lng, w: j } : { n: j.dropoff_name, lat: j.dropoff_lat, lng: j.dropoff_lng, w: j }; };
+      const pts = []; for (const p of b.order) { const x = pt(p), l = pts[pts.length - 1], lab = p.kind === "stop" ? `${x.sw || "durak"} (${x.w.customer_name})` : `${x.w.customer_name}${x.w.passenger_count ? ` (${x.w.passenger_count})` : ""} ${p.kind === "pickup" ? "biner" : "iner"}`;
         if (l && l.n === x.n) l.who.push(lab); else pts.push({ ...x, who: [lab] }); }
       const ride = mk({ pickup_at: jobs.map((j) => j.pickup_at).sort()[0], from: { name: pts[0].n, lat: pts[0].lat, lng: pts[0].lng }, to: { name: pts[pts.length - 1].n, lat: pts[pts.length - 1].lat, lng: pts[pts.length - 1].lng },
         customer_name: jobs.map((j) => j.customer_name).join(" + "), passenger_count: jobs.reduce((t, j) => t + (j.passenger_count || 0), 0) || null,
@@ -1013,7 +1015,7 @@ async function renderList() {
     const r = rows.find((x) => x.id === el.dataset.id);
     if (!merging) return openReservation(r);
     if (!canMerge(r)) return toast(r.status === "birlesti" ? "Bu iş zaten birleşik bir araçta" : r.merged_count ? "Birleşik sürüş tekrar birleştirilemez"
-      : stopsOf(r).length ? "Ara duraklı iş birleştirilemez" : "Müşteri alınmış, biten veya iptal edilen iş birleştirilemez");
+      : "Müşteri alınmış, biten veya iptal edilen iş birleştirilemez");
     if (state.sel.has(r.id)) state.sel.delete(r.id); else if (state.sel.size >= 6) return toast("Tek araçta en fazla 6 iş"); else state.sel.add(r.id);
     renderList();
   }));
@@ -1028,8 +1030,8 @@ async function renderList() {
   }
 }
 
-/** Birleştirilebilir iş: henüz yolda olmayan, ara duraksız, kendisi birleşik olmayan */
-const canMerge = (r) => ["taslak", "bekliyor", "atandi"].includes(r.status) && !r.merged_count && !stopsOf(r).length;
+/** Birleştirilebilir iş: henüz yolda olmayan, kendisi birleşik olmayan */
+const canMerge = (r) => ["taslak", "bekliyor", "atandi"].includes(r.status) && !r.merged_count;
 
 /** Birleştirme penceresi: biniş/iniş sırası, km ve hak ediş, şoför */
 async function openMerge(jobs) {
@@ -1037,9 +1039,14 @@ async function openMerge(jobs) {
   const drivers = allDrivers.filter((d) => d.active);
   const pool = drivers.filter((d) => d.in_pool).length;
   const sorted = jobs.slice().sort((a, b) => a.pickup_at.localeCompare(b.pickup_at));
-  let order = [...sorted.map((j) => ({ id: j.id, kind: "pickup" })), ...sorted.map((j) => ({ id: j.id, kind: "dropoff" }))];
+  // Varsayılan: önce bütün binişler (saat sırasıyla), sonra her işin kendi ara durakları ve inişi
+  let order = [...sorted.map((j) => ({ id: j.id, kind: "pickup" })),
+    ...sorted.flatMap((j) => [...stopsOf(j).map((_, i) => ({ id: j.id, kind: "stop", i })), { id: j.id, kind: "dropoff" }])];
   const J = new Map(jobs.map((j) => [j.id, j]));
-  const P = (p) => { const j = J.get(p.id); return p.kind === "pickup" ? { name: j.pickup_name, lat: j.pickup_lat, lng: j.pickup_lng } : { name: j.dropoff_name, lat: j.dropoff_lat, lng: j.dropoff_lng }; };
+  const P = (p) => { const j = J.get(p.id);
+    if (p.kind === "stop") { const x = stopsOf(j)[p.i]; return { name: x.name, lat: x.lat ?? null, lng: x.lng ?? null, who: x.who }; }
+    return p.kind === "pickup" ? { name: j.pickup_name, lat: j.pickup_lat, lng: j.pickup_lng } : { name: j.dropoff_name, lat: j.dropoff_lat, lng: j.dropoff_lng }; };
+  const rank = (p) => p.kind === "pickup" ? -1 : p.kind === "stop" ? p.i : 1e3;
   const same = (a, b) => a.name.toLocaleLowerCase("tr") === b.name.toLocaleLowerCase("tr");
   const cur = jobs.find((j) => Number(j.driver_fee))?.driver_fee_currency || co?.fee_currency || "TRY";
   let feeTouched = false, distSeq = 0;
@@ -1062,15 +1069,16 @@ async function openMerge(jobs) {
       const pts = order.map(P);
       $("#mPts", el).innerHTML = order.map((p, i) => { const j = J.get(p.id), x = pts[i];
         return `<div class="mpt ${i && same(pts[i - 1], x) ? "same" : ""}">
-          <span class="mk ${p.kind}">${p.kind === "pickup" ? "▲ Biner" : "▼ İner"}</span>
-          <div><b>${esc(x.name)}</b><br><small class="muted">#${j.no} · ${esc(j.customer_name)}${j.passenger_count ? ` (${j.passenger_count})` : ""} · ${localParts(j.pickup_at).time}${j.agency_id ? " · 🏥 " + esc(agencyName(j)) : ""}</small></div>
+          <span class="mk ${p.kind}">${p.kind === "pickup" ? "▲ Biner" : p.kind === "stop" ? "🛑 Durak" : "▼ İner"}</span>
+          <div><b>${esc(x.name)}</b>${x.who ? ` <small class="muted">· ${esc(x.who)}</small>` : ""}<br><small class="muted">#${j.no} · ${esc(j.customer_name)}${j.passenger_count ? ` (${j.passenger_count})` : ""} · ${localParts(j.pickup_at).time}${j.agency_id ? " · 🏥 " + esc(agencyName(j)) : ""}</small></div>
           <span class="mv"><button class="btn" data-up="${i}" ${i ? "" : "disabled"} aria-label="Yukarı">↑</button><button class="btn" data-dn="${i}" ${i < order.length - 1 ? "" : "disabled"} aria-label="Aşağı">↓</button></span>
         </div>`; }).join("");
       el.querySelectorAll("[data-up]").forEach((b) => (b.onclick = () => { const i = +b.dataset.up; [order[i - 1], order[i]] = [order[i], order[i - 1]]; draw(); }));
       el.querySelectorAll("[data-dn]").forEach((b) => (b.onclick = () => { const i = +b.dataset.dn; [order[i + 1], order[i]] = [order[i], order[i + 1]]; draw(); }));
-      const bad = jobs.filter((j) => order.findIndex((p) => p.id === j.id && p.kind === "pickup") > order.findIndex((p) => p.id === j.id && p.kind === "dropoff"));
+      // her işin kendi noktaları sırasını korumalı: biniş → kendi ara durakları → iniş
+      const bad = jobs.filter((j) => { const mine = order.filter((p) => p.id === j.id).map(rank); return mine.some((v, i) => i && v < mine[i - 1]); });
       const err = $("#mErr", el);
-      err.hidden = !bad.length; err.textContent = bad.length ? `${bad.map((j) => "#" + j.no).join(", ")}: yolcu inmeden önce binmeli.` : "";
+      err.hidden = !bad.length; err.textContent = bad.length ? `${bad.map((j) => "#" + j.no).join(", ")}: yolcu inmeden önce binmeli, işin kendi durak sırası korunmalı.` : "";
       $("#mOk", el).disabled = !!bad.length;
       if (!bad.length) updateKm(pts);
     };
