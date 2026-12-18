@@ -298,7 +298,7 @@ function renderLogin(err = "") {
       <label class="fl"><span>Şifre</span><input type="password" name="password" autocomplete="current-password" required></label>
       ${err ? `<div class="chip bad" style="white-space:normal">${esc(err)}</div>` : ""}
       <button class="btn primary">Giriş yap</button>
-      <p style="margin:10px 0 0;text-align:center"><a href="#" id="forgot" class="small">Şifremi unuttum</a></p>
+      <p style="margin:10px 0 0;text-align:center"><a href="#" id="forgot" style="color:var(--accent);font-weight:600;font-size:14.5px">🔑 Şifremi unuttum</a></p>
     </form></div>`;
   $("#forgot").onclick = (e) => { e.preventDefault(); renderForgot($("#lf").email.value.trim()); };
   $("#lf").onsubmit = async (e) => {
@@ -318,7 +318,7 @@ function renderForgot(email = "", msg = "") {
       <label class="fl"><span>E-posta</span><input type="email" name="email" value="${esc(email)}" autocomplete="username" required></label>
       ${msg ? `<div class="chip ${msg.startsWith("✓") ? "ok" : "bad"}" style="white-space:normal">${esc(msg)}</div>` : ""}
       <button class="btn primary">Link gönder</button>
-      <p style="margin:10px 0 0;text-align:center"><a href="#" id="back" class="small">Girişe dön</a></p>
+      <p style="margin:10px 0 0;text-align:center"><a href="#" id="back" style="color:var(--accent);font-weight:600;font-size:14.5px">← Girişe dön</a></p>
     </form></div>`;
   $("#back").onclick = (e) => { e.preventDefault(); renderLogin(); };
   $("#ff").onsubmit = async (e) => {
