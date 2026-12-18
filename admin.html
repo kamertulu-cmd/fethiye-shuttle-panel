@@ -194,7 +194,13 @@ function demoApi() {
   return {
     async me() { return { name: "Kamer (demo)" }; },
     async overview() { return { rates, month: m0, companies: firms.map(summary), fixed_try: fixed.filter((x) => x.active).reduce((a, x) => a + x.amount * rates[x.currency], 0) }; },
-    async costs() { return { rates, rows: costRows.map((r) => ({ ...r, name: firms.find((f) => f.id === r.company_id).name })), fixed, wa_rates: waRates, cost_rates: costRates, unassigned_this_month: 3 }; },
+    async costs() {
+      const fm = [...new Set(bill.map((b) => b.month))].map((month) => { const f = fixed.filter((x) => x.active).reduce((a, x) => a + x.amount * rates[x.currency], 0);
+        return { month, fixed_try: f, transfers: bill.filter((b) => b.month === month).reduce((a, b) => a + b.transfers, 0) }; });
+      const fixed_share = bill.map((b) => { const m = fm.find((x) => x.month === b.month);
+        return { company_id: b.company_id, name: firms.find((f) => f.id === b.company_id).name, month: b.month, transfers: b.transfers, fixed_try: m.transfers ? Math.round(m.fixed_try * b.transfers / m.transfers * 100) / 100 : 0 }; });
+      return { rates, rows: costRows.map((r) => ({ ...r, name: firms.find((f) => f.id === r.company_id).name })), fixed, fixed_share, fixed_months: fm, wa_rates: waRates, cost_rates: costRates, unassigned_this_month: 3 };
+    },
     async set_wa_rate(b) { Object.assign(waRates.find((r) => r.market === b.market), { marketing: +b.marketing, utility: +b.utility, authentication: +b.authentication, service: +b.service }); return { ok: true }; },
     async set_cost_rate(b) { Object.assign(costRates.find((r) => r.service === b.service), { unit_usd: +b.unit_usd, free_monthly: +b.free_monthly }); return { ok: true }; },
     async fixed_add(b) { fixed.push({ id: "f" + Date.now(), name: b.name, amount: +b.amount, currency: b.currency, active: true }); return { ok: true }; },
@@ -379,7 +385,7 @@ async function renderFirms() {
       <div class="card stat"><div class="k">${esc(monthName(o.month))} transfer</div><div class="v">${nf(real.reduce((a, c) => a + c.this_month.transfers, 0))}</div><div class="s">tamamlanan · ${sumCur(monthPairs)} (ay sonu fatura)</div></div>
       <div class="card stat"><div class="k">Tahsil edilen (toplam)</div><div class="v">${sumCur(paidPairs)}</div><div class="s">kurulum: ${sumCur(setupPaid)}</div></div>
       <div class="card stat"><div class="k">${esc(monthName(o.month))} masraf</div><div class="v">${USD4(real.reduce((a, c) => a + c.cost.month_usd, 0))}</div>
-        <div class="s">${nf(real.reduce((a, c) => a + c.cost.month_msgs, 0))} mesaj${R.USD ? ` · ≈ ${TL(real.reduce((a, c) => a + c.cost.month_usd, 0) * R.USD)}` : ""}${o.fixed_try ? ` · sabit ${TL(o.fixed_try)}/ay` : ""}</div></div>
+        <div class="s">${nf(real.reduce((a, c) => a + c.cost.month_msgs, 0))} mesaj${R.USD ? ` · ≈ ${TL(real.reduce((a, c) => a + c.cost.month_usd, 0) * R.USD)}` : ""}${o.fixed_try ? ` · sabit ${TL(o.fixed_try)}/ay${o.fixed_unallocated_try ? " (bu ay henüz transfer yok, bölünmedi)" : " transfer sayısına göre bölünür"}` : ""}</div></div>
       <div class="card stat"><div class="k">Bekleyen alacak</div><div class="v" style="color:${dueTL > 0 || duePairs.some(([n]) => n > 0) ? "var(--warn)" : "inherit"}">${sumCur(duePairs)}</div>
         <div class="s">${Number.isFinite(dueTL) && dueTL ? `≈ ${TL(dueTL)} · ` : ""}ödenmemiş kurulum + geçmiş aylar</div></div>
     </div>
@@ -397,9 +403,9 @@ async function renderFirms() {
       <td class="n">${nf(c.done_all)}</td>
       <td>${c.setup_fee ? `${M(c.setup_fee, c.currency)} ${c.setup_paid_at ? `<span class="chip ok">Ödendi</span>` : `<span class="chip warn">Bekliyor</span>`}` : `<span class="small muted">yok</span>`}</td>
       <td class="n">${M(c.fee_per_transfer, c.currency)}</td>
-      <td class="n">${USD4(c.cost.month_usd)}<div class="small muted">${nf(c.cost.month_msgs)} mesaj · ${nf(c.cost.month_billable)} ücretli</div></td>
+      <td class="n">${USD4(c.cost.month_usd)}<div class="small muted">${nf(c.cost.month_msgs)} mesaj · ${nf(c.cost.month_billable)} ücretli</div>${c.fixed?.month_try ? `<div class="small muted">+ sabit pay ${TL(c.fixed.month_try)}</div>` : ""}</td>
       <td class="n">${c.due.total ? `<b style="color:var(--warn)">${M(c.due.total, c.currency)}</b>${c.due.months ? `<div class="small muted">${c.due.months} ay</div>` : ""}` : `<span class="small muted">—</span>`}</td>
-      <td class="n hide-sm">${c.net_try == null ? "—" : `<b style="color:${c.net_try < 0 ? "var(--bad)" : "inherit"}">${TL(c.net_try)}</b>`}<div class="small muted">faturalanan − masraf</div></td>
+      <td class="n hide-sm">${c.net_try == null ? "—" : `<b style="color:${c.net_try < 0 ? "var(--bad)" : "inherit"}">${TL(c.net_try)}</b>`}<div class="small muted">faturalanan − masraf − sabit pay</div></td>
       <td class="hide-sm">${esc(c.sold_by || "—")}</td>
     </tr>`).join("") || `<tr><td colspan="10" class="empty">Henüz firma yok.</td></tr>`}
     </tbody></table></div>
@@ -639,21 +645,34 @@ async function renderCosts() {
   const svcName = { google_places: "Google", ai: "Yapay zekâ", flight: "Uçuş" };
   app.innerHTML = `<p class="muted" style="margin-top:16px">WhatsApp masrafı: Meta, iletilen her ücretli mesaj için alıcının ülkesine göre ücret alır. Yolcuya/şoföre giden bildirim şablonları "utility", 24 saat içinde yazışmaya verilen cevaplar genelde ücretsizdir. Hangi mesajın ücretli olduğunu Meta'nın kendi bildirimi belirler; tutar aşağıdaki fiyat tablosundan hesaplanır.
     ${k.unassigned_this_month ? `<br><span class="small">Bu ay ${k.unassigned_this_month} mesaj firmaya işaretlenmeden gitti (ör. firma seçimi soruları); bunlar numaradan firmaya bağlanır.</span>` : ""}</p>
-    ${months.map((m) => {
-      const rows = k.rows.filter((r) => String(r.month).slice(0, 10) === m && (r.wa_sent || Object.keys(r.svc || {}).length));
+    ${[...new Set([...months, ...(k.fixed_months || []).map((x) => x.month)])].sort().reverse().map((m) => {
+      const shares = (k.fixed_share || []).filter((x) => x.month === m);
+      const fm = (k.fixed_months || []).find((x) => x.month === m);
+      // satırlar: masrafı olan ya da o ay transferi olan firmalar
+      const base = k.rows.filter((r) => String(r.month).slice(0, 10) === m && (r.wa_sent || Object.keys(r.svc || {}).length));
+      const ids = new Set(base.map((r) => r.company_id));
+      const rows = [...base, ...shares.filter((x) => !ids.has(x.company_id)).map((x) => ({ company_id: x.company_id, name: x.name, is_demo: x.is_demo, wa_sent: 0, wa_billable: 0, wa_usd: 0, svc: {}, svc_usd: 0 }))];
+      if (!rows.length && !fm?.fixed_try) return "";
+      const shareOf = (cid) => shares.find((x) => x.company_id === cid);
       const tot = rows.reduce((a, r) => a + r.wa_usd + r.svc_usd, 0);
+      const fixTot = shares.reduce((a, x) => a + x.fixed_try, 0);
+      const totTL = R.USD ? tot * R.USD + fixTot : NaN;
       return `<h2>${esc(monthName(m))}</h2>
-      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Firma</th><th class="n">Mesaj</th><th class="n">Ücretli</th><th class="n">WhatsApp</th><th class="n hide-sm">Servis kullanımı</th><th class="n">Toplam</th><th class="n hide-sm">≈ TL</th></tr></thead><tbody>
-        ${rows.map((r) => `<tr><td>${esc(r.name || "Adsız firma")}${r.is_demo ? ` <span class="chip mute">Demo</span>` : ""}</td><td class="n">${nf(r.wa_sent)}</td><td class="n">${nf(r.wa_billable)}</td><td class="n">${USD4(r.wa_usd)}</td>
+      ${fm?.fixed_try ? `<p class="small muted" style="margin:-4px 0 8px">Sabit giderler ${TL(fm.fixed_try)}: ${fm.transfers ? `${nf(fm.transfers)} transfere göre firmalara bölündü (demo hariç).` : "bu ay tamamlanan transfer yok, bölünmedi."}</p>` : ""}
+      <div class="card" style="overflow-x:auto"><table class="t"><thead><tr><th>Firma</th><th class="n">Mesaj</th><th class="n">Ücretli</th><th class="n">WhatsApp</th><th class="n hide-sm">Servis kullanımı</th><th class="n">Toplam</th><th class="n">Sabit pay</th><th class="n hide-sm">≈ TL (hepsi)</th></tr></thead><tbody>
+        ${rows.map((r) => { const sh = shareOf(r.company_id); return `<tr><td>${esc(r.name || "Adsız firma")}${r.is_demo ? ` <span class="chip mute">Demo</span>` : ""}</td><td class="n">${nf(r.wa_sent)}</td><td class="n">${nf(r.wa_billable)}</td><td class="n">${USD4(r.wa_usd)}</td>
           <td class="n hide-sm small muted">${Object.entries(r.svc || {}).map(([sv, n]) => `${svcName[sv] || sv} ${n}`).join(" · ") || "—"}${r.svc_usd ? ` · ${USD4(r.svc_usd)}` : ""}</td>
-          <td class="n"><b>${USD4(r.wa_usd + r.svc_usd)}</b></td><td class="n hide-sm">${R.USD ? TL((r.wa_usd + r.svc_usd) * R.USD) : "—"}</td></tr>`).join("")
-          || `<tr><td colspan="7" class="empty">Bu ay masraf yok.</td></tr>`}
+          <td class="n"><b>${USD4(r.wa_usd + r.svc_usd)}</b></td>
+          <td class="n">${sh?.fixed_try ? `${TL(sh.fixed_try)}<div class="small muted">${nf(sh.transfers)} transfer</div>` : `<span class="small muted">—</span>`}</td>
+          <td class="n hide-sm">${R.USD ? TL((r.wa_usd + r.svc_usd) * R.USD + (sh?.fixed_try || 0)) : "—"}</td></tr>`; }).join("")
+          || `<tr><td colspan="8" class="empty">Bu ay masraf yok.</td></tr>`}
         ${rows.length ? `<tr><td><b>Toplam</b></td><td class="n"><b>${nf(rows.reduce((a, r) => a + r.wa_sent, 0))}</b></td><td class="n"><b>${nf(rows.reduce((a, r) => a + r.wa_billable, 0))}</b></td><td></td><td class="hide-sm"></td>
-          <td class="n"><b>${USD4(tot)}</b></td><td class="n hide-sm"><b>${R.USD ? TL(tot * R.USD) : "—"}</b></td></tr>` : ""}
+          <td class="n"><b>${USD4(tot)}</b></td><td class="n"><b>${fixTot ? TL(fixTot) : "—"}</b></td><td class="n hide-sm"><b>${Number.isFinite(totTL) ? TL(totTL) : "—"}</b></td></tr>` : ""}
       </tbody></table></div>`;
     }).join("")}
 
     <h2>Sabit giderler <span class="small muted" style="font-weight:400">(aylık · toplam ${Number.isFinite(fixedTL) ? TL(fixedTL) : "—"})</span></h2>
+    <p class="small muted" style="margin:-4px 0 8px">Her ay, o ay tamamlanan transfer sayısına göre firmalara bölünür (demo firmalar hariç). Gider eklendiği aydan itibaren sayılır; döviz tutarlar güncel kurla TL'ye çevrilir.</p>
     <div class="card">${k.fixed.map((x) => `<div class="pad row" style="border-bottom:1px solid var(--line)">
         <div class="grow"><b>${esc(x.name)}</b> ${x.active ? "" : `<span class="chip mute">Kapalı</span>`}<div class="small muted">${M(x.amount, x.currency)} / ay</div></div>
         <button class="btn sm" data-fx-toggle="${x.id}" data-on="${x.active ? 0 : 1}">${x.active ? "Kapat" : "Aç"}</button>
