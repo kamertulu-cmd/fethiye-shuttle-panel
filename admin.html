@@ -239,6 +239,8 @@ function demoApi() {
 
 async function realApi() {
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+  // Şifre yenileme linkiyle gelindiyse (adres #…type=recovery) yeni şifre ekranı gösterilir
+  const recovery = /type=recovery/.test(location.hash);
   const sb = createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
   async function call(action, body = {}) {
     const { data: { session } } = await sb.auth.getSession();
@@ -259,6 +261,12 @@ async function realApi() {
   api.session = async () => (await sb.auth.getSession()).data.session;
   api.login = async (email, password) => { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) throw new Error("E-posta veya şifre hatalı"); };
   api.logout = () => sb.auth.signOut();
+  api.recovery = recovery;
+  api.sendReset = async (email) => {
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+    if (error) throw new Error(/rate|seconds/i.test(error.message) ? "Çok sık denendi, bir dakika sonra tekrar deneyin." : error.message);
+  };
+  api.setPassword = async (pw) => { const { error } = await sb.auth.updateUser({ password: pw }); if (error) throw new Error(error.message); };
   return api;
 }
 
@@ -269,6 +277,7 @@ let tab = "firms";
 async function boot() {
   api = DEMO ? demoApi() : await realApi();
   $("#demoBadge").hidden = !DEMO;
+  if (!DEMO && api.recovery) { await new Promise((r) => setTimeout(r, 600)); if (await api.session()) return renderNewPassword(); }
   if (!DEMO && !(await api.session())) return renderLogin();
   try {
     const me = await api.me();
@@ -289,12 +298,53 @@ function renderLogin(err = "") {
       <label class="fl"><span>Şifre</span><input type="password" name="password" autocomplete="current-password" required></label>
       ${err ? `<div class="chip bad" style="white-space:normal">${esc(err)}</div>` : ""}
       <button class="btn primary">Giriş yap</button>
+      <p style="margin:10px 0 0;text-align:center"><a href="#" id="forgot" class="small">Şifremi unuttum</a></p>
     </form></div>`;
+  $("#forgot").onclick = (e) => { e.preventDefault(); renderForgot($("#lf").email.value.trim()); };
   $("#lf").onsubmit = async (e) => {
     e.preventDefault();
     const f = e.target;
     try { await api.login(f.email.value.trim(), f.password.value); boot(); }
     catch (er) { renderLogin(er.message); }
+  };
+}
+
+/** Şifremi unuttum: e-postaya yenileme linki gider */
+function renderForgot(email = "", msg = "") {
+  app.innerHTML = `<div class="login card pad">
+    <div class="row" style="margin-bottom:10px"><div class="logo">SP</div><h1 style="font-size:19px;margin:0">Şifre yenileme</h1></div>
+    <form id="ff">
+      <p class="small muted" style="margin-top:0">E-posta adresinizi yazın; yeni şifre belirleme linki gönderilecek. Link bu sayfayı açar, yeni şifreyi orada yazarsınız.</p>
+      <label class="fl"><span>E-posta</span><input type="email" name="email" value="${esc(email)}" autocomplete="username" required></label>
+      ${msg ? `<div class="chip ${msg.startsWith("✓") ? "ok" : "bad"}" style="white-space:normal">${esc(msg)}</div>` : ""}
+      <button class="btn primary">Link gönder</button>
+      <p style="margin:10px 0 0;text-align:center"><a href="#" id="back" class="small">Girişe dön</a></p>
+    </form></div>`;
+  $("#back").onclick = (e) => { e.preventDefault(); renderLogin(); };
+  $("#ff").onsubmit = async (e) => {
+    e.preventDefault();
+    const em = e.target.email.value.trim();
+    try { await api.sendReset(em); renderForgot(em, "✓ Link gönderildi. E-postanızı (gereksiz/spam klasörü dahil) kontrol edin."); }
+    catch (er) { renderForgot(em, er.message); }
+  };
+}
+/** Linkten gelindi: yeni şifre */
+function renderNewPassword(msg = "") {
+  $("#top").hidden = true;
+  app.innerHTML = `<div class="login card pad">
+    <div class="row" style="margin-bottom:10px"><div class="logo">SP</div><h1 style="font-size:19px;margin:0">Yeni şifre belirle</h1></div>
+    <form id="nf">
+      <label class="fl"><span>Yeni şifre (en az 8 karakter)</span><input type="password" name="a" minlength="8" autocomplete="new-password" required></label>
+      <label class="fl"><span>Yeni şifre (tekrar)</span><input type="password" name="b" minlength="8" autocomplete="new-password" required></label>
+      ${msg ? `<div class="chip bad" style="white-space:normal">${esc(msg)}</div>` : ""}
+      <button class="btn primary">Şifreyi kaydet ve gir</button>
+    </form></div>`;
+  $("#nf").onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    if (f.a.value !== f.b.value) return renderNewPassword("Şifreler aynı değil");
+    try { await api.setPassword(f.a.value); history.replaceState(null, "", location.pathname); api.recovery = false; toast("Şifre kaydedildi"); boot(); }
+    catch (er) { renderNewPassword(er.message); }
   };
 }
 
