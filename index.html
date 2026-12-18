@@ -600,6 +600,14 @@ function demoApi() {
     async addAgency(name) { const a = { id: "a" + (demoAgencies.length + 1), name, token: "0".repeat(32), active: true, show_ledger: false }; demoAgencies.push(a); return a; },
     async setAgency(id, active) { demoAgencies.find((a) => a.id === id).active = active; },
     async setAgencyLedger(id, v) { demoAgencies.find((a) => a.id === id).show_ledger = v; },
+    async removeAgency(id, force) {
+      const jobs = res.filter((r) => r.agency_id === id);
+      if (jobs.some((r) => ["taslak", "bekliyor", "atandi", "alindi"].includes(r.status))) throw new Error("Bu kliniğin açık işi var. Önce bu işleri bitirin ya da iptal edin; ya da kliniği kapatın.");
+      if (jobs.length && !force) return { needs_force: true, jobs: jobs.length };
+      jobs.forEach((r) => (r.agency_id = null));
+      for (let i = demoClinicUsers.length - 1; i >= 0; i--) if (demoClinicUsers[i].agency_id === id) demoClinicUsers.splice(i, 1);
+      demoAgencies.splice(demoAgencies.findIndex((a) => a.id === id), 1); return { ok: true };
+    },
     async users() { return demoUsers; },
     async userAdd(u) { demoUsers.push({ id: "u" + Date.now(), ...u, has_login: true }); return { ok: true, email: u.email, password: u.password || "Demo1234abcd" }; },
     async userRole(id, role) { demoUsers.find((u) => u.id === id).role = role; },
@@ -711,6 +719,7 @@ async function realApi() {
     async addAgency(name) { return must(await sb.from("agencies").insert({ name }).select("id, name, token, active, show_ledger, created_at").single()); },
     async setAgency(id, active) { return must(await sb.from("agencies").update({ active }).eq("id", id)); },
     async setAgencyLedger(id, show_ledger) { return must(await sb.from("agencies").update({ show_ledger }).eq("id", id)); },
+    async removeAgency(id, force) { return fn({ action: "agency_remove", id, force: !!force }); },
     async users() { return (await fn({ action: "users" })).users; },
     async userAdd(u) { return fn({ action: "user_add", ...u }); },
     async userRole(id, role) { return fn({ action: "user_role", id, role }); },
@@ -1806,7 +1815,7 @@ const ACTIONS = {
   demo_sifirla: ["🧪", "demoyu sıfırladı"],
   yolcuya_takip: ["📍", "yolcuya canlı takip linki"],
   ajans_talep: ["🏥", "klinik talebi"],
-  kullanici_ekle: ["👥", "kullanıcı ekledi"], kullanici_rol: ["👥", "rol değiştirdi"], kullanici_sil: ["👥", "kullanıcı sildi"], klinik_kullanici: ["🏥", "klinik kullanıcısı açtı"],
+  kullanici_ekle: ["👥", "kullanıcı ekledi"], kullanici_rol: ["👥", "rol değiştirdi"], kullanici_sil: ["👥", "kullanıcı sildi"], klinik_kullanici: ["🏥", "klinik kullanıcısı açtı"], klinik_silindi: ["🏥", "klinik sildi"],
   sesli_mesaj: ["🎤", "sesli mesaj"], yazili_mesaj: ["💬", "yazılı mesaj"], kayit: ["📝", "kayıt"], onay: ["✅", "onay"],
   atama: ["👤", "şoför atama"], havuz: ["🔁", "havuza gönderme"], iptal: ["❌", "iptal"],
   is_aldi: ["🚐", "iş aldı"], musteri_aldi: ["🟢", "müşteri aldı"], tamamladi: ["🏁", "tamamladı"], komut: ["📋", "komut"],
@@ -2002,7 +2011,8 @@ async function renderSettings() {
             <button class="btn danger" data-cu-del="${esc(u.id)}">Sil</button></div>`).join("") || '<small class="muted">Henüz kullanıcı yok. "＋ Klinik kullanıcısı" ile personeli ekleyin; e-postası kullanıcı adı olur, şifresini siz belirlersiniz.</small>'}
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="btn primary" data-cu-add="${esc(a.id)}">＋ Klinik kullanıcısı</button>
-            <button class="btn" data-ag-copy="${esc(a.id)}" title="Girişsiz talep formu">🔗 Girişsiz form linki</button></div>
+            <button class="btn" data-ag-copy="${esc(a.id)}" title="Girişsiz talep formu">🔗 Girişsiz form linki</button>
+            <button class="btn danger" data-ag-del="${esc(a.id)}" style="margin-left:auto">🗑 Kliniği sil</button></div>
         </div>`; }).join("") || '<small class="muted">Henüz klinik yok.</small>'}
       <div style="display:flex;gap:8px"><input id="agName" placeholder="Klinik veya ajans adı" maxlength="80"><button class="btn primary" id="agAdd">Klinik ekle</button></div>
     </div>`;
@@ -2096,6 +2106,19 @@ async function renderSettings() {
     const a = agencies.find((x) => x.id === b.dataset.agToggle);
     if (a.active && !(await ask(`${a.name} kapatılsın mı? Klinik personeli giriş yapamaz, form linki çalışmaz.`, "Kapat", true))) return;
     try { await api.setAgency(a.id, !a.active); toast(a.active ? `${a.name} kapatıldı` : `${a.name} açıldı`); renderSettings(); } catch (e) { toast(e.message); }
+  }));
+  app.querySelectorAll("[data-ag-del]").forEach((b) => (b.onclick = async () => {
+    const a = agencies.find((x) => x.id === b.dataset.agDel);
+    const n = cUsers.filter((u) => u.agency_id === a.id).length;
+    if (!(await ask(`${a.name} silinsin mi?${n ? ` ${n} klinik kullanıcısı ve girişleri de silinir.` : ""} Bu işlem geri alınamaz.`, "Sil", true))) return;
+    try {
+      let out = await api.removeAgency(a.id, false);
+      if (out?.needs_force) {
+        if (!(await ask(`${a.name} kliniğinin ${out.jobs} geçmiş işi var. Silerseniz bu işler kalır ama klinik adı ve klinik carisi kaybolur. Yine de silinsin mi?`, "Yine de sil", true))) return;
+        out = await api.removeAgency(a.id, true);
+      }
+      toast(`${a.name} silindi`); renderSettings();
+    } catch (e) { toast(e.message); }
   }));
   app.querySelectorAll("[data-ag-ledger]").forEach((cb) => (cb.onchange = async () => {
     const a = agencies.find((x) => x.id === cb.dataset.agLedger);
