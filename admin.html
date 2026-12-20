@@ -438,8 +438,8 @@ function newFirm() {
       </div>
       <label class="fl req"><span>Panel girişi e-postası</span><input name="email" type="email" required></label>
       <div class="grid2">
-        <label class="fl"><span>Kurulum ücreti</span><input name="setup_fee" type="number" min="0" step="1" value="1500"></label>
-        <label class="fl"><span>Transfer başı ücret</span><input name="fee_per_transfer" type="number" min="0" step="0.1" value="2"></label>
+        <label class="fl req"><span>Kurulum ücreti</span><input name="setup_fee" type="number" min="0" step="1" required placeholder="örn. 1500"></label>
+        <label class="fl req"><span>Transfer başı ücret</span><input name="fee_per_transfer" type="number" min="0" step="0.01" required placeholder="örn. 2"></label>
       </div>
       <div class="grid2">
         <label class="fl"><span>Para birimi</span><select name="currency"><option>EUR</option><option>USD</option><option>GBP</option><option>TRY</option></select></label>
@@ -479,7 +479,7 @@ async function firmDetail(id) {
       </div>
       <div class="grid2">
         <label class="fl"><span>Kurulum ücreti</span><input name="setup_fee" type="number" min="0" step="1" value="${c.setup_fee}"></label>
-        <label class="fl"><span>Transfer başı ücret</span><input name="fee_per_transfer" type="number" min="0" step="0.1" value="${c.fee_per_transfer}"></label>
+        <label class="fl"><span>Transfer başı ücret</span><input name="fee_per_transfer" type="number" min="0" step="0.01" value="${c.fee_per_transfer}"></label>
       </div>
       <label class="fl"><span>Para birimi</span><select name="currency">${["EUR", "USD", "GBP", "TRY"].map((x) => `<option ${x === c.currency ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       <label class="fl"><span>Not (sadece siz görürsünüz)</span><input name="note" value="${esc(c.note || "")}" maxlength="500"></label>
