@@ -180,6 +180,7 @@ function demoApi() {
     .map(([market, prefixes, marketing, utility]) => ({ market, prefixes: prefixes === "{}" ? [] : [prefixes.slice(1, -1)], marketing, utility, authentication: utility, service: utility }));
   const costRates = [{ service: "google_places", label: "Google yer araması", unit_usd: 0.032, free_monthly: 5000, note: "Ayda 5.000 ücretsiz" }, { service: "ai", label: "Yapay zekâ (ses/metin)", unit_usd: 0, free_monthly: 0 }, { service: "flight", label: "Uçuş sorgusu", unit_usd: 0, free_monthly: 0 }];
   const fixed = [{ id: "f1", name: "WhatsApp hattı (faturalı)", amount: 350, currency: "TRY", active: true }];
+  let prov = { legal_name: "Örnek Yazılım Hizmetleri", address: "Fethiye / Muğla", phone: "+90 546 590 45 94", court: "Fethiye" };
   const summary = (f) => {
     const mine = bill.filter((u) => u.company_id === f.id), cur = mine.find((u) => u.month === m0), past = mine.filter((u) => u.month !== m0);
     const unpaid = past.filter((u) => !u.paid && u.amount > 0), setupDue = f.setup_paid_at ? 0 : f.setup_fee;
@@ -212,8 +213,10 @@ function demoApi() {
       return { company: c, admins: [{ id: "a1", full_name: c.owner, phone: c.owner_phone, is_owner: true, email: "ornek@firma.com", has_login: true }],
         drivers: [{ full_name: "Mehmet Kaya", phone: "905330000001", active: true, in_pool: true, jobs: 12 }], stats: { total: 40, done: 38, open: c.open_jobs },
         bill: bill.filter((u) => u.company_id === id), costs: costRows.filter((x) => x.company_id === id),
-        by_market: [{ market: "Almanya", n: 14, billable: 9 }, { market: "Birleşik Krallık", n: 30, billable: 21 }, { market: "Türkiye", n: 170, billable: 31 }] };
+        by_market: [{ market: "Almanya", n: 14, billable: 9 }, { market: "Birleşik Krallık", n: 30, billable: 21 }, { market: "Türkiye", n: 170, billable: 31 }], provider: prov };
     },
+    async provider() { return { provider: prov }; },
+    async set_provider(b) { prov = Object.fromEntries(Object.entries(b.provider || {}).map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v)); return { ok: true, provider: prov }; },
     async open_account(b) {
       const id = "c" + (firms.length + 1);
       firms.push({ id, name: b.company, active: true, owner: b.full_name, owner_phone: b.phone, admins: 1, drivers: 0, clinics: 0, created_at: new Date().toISOString(), open_jobs: 0,
@@ -226,6 +229,7 @@ function demoApi() {
     async reset_password() { return { ok: true, email: "ornek@firma.com", password: "Demo9hTc4bNs" }; },
     async update_company(b) {
       const f = firms.find((x) => x.id === b.company_id);
+      for (const k of CONTRACT_KEYS) if (b[k] !== undefined) f[k] = String(b[k] ?? "").trim() || null;
       for (const k of ["name", "note", "active", "setup_fee", "fee_per_transfer", "sold_by"]) if (b[k] !== undefined) f[k] = ["setup_fee", "fee_per_transfer"].includes(k) ? Number(b[k]) : b[k];
       if (b.currency) f.currency = b.currency;
       if (b.setup_paid !== undefined) { f.setup_paid_at = b.setup_paid ? (b.setup_paid_at || today()) : null; f.setup_paid_try = b.setup_paid ? b.setup_paid_try : null; }
@@ -261,7 +265,7 @@ async function realApi() {
   }
   const api = { sb };
   for (const a of ["me", "overview", "usage", "company", "open_account", "add_admin", "create_login", "reset_password", "update_company", "mark_paid", "unmark_paid", "system",
-    "costs", "set_wa_rate", "set_cost_rate", "fixed_add", "fixed_toggle", "fixed_remove"]) {
+    "costs", "set_wa_rate", "set_cost_rate", "fixed_add", "fixed_toggle", "fixed_remove", "provider", "set_provider"]) {
     api[a] = (body) => call(a, typeof body === "string" ? { company_id: body } : body);
   }
   api.session = async () => (await sb.auth.getSession()).data.session;
@@ -462,6 +466,7 @@ function newFirm() {
 async function firmDetail(id) {
   const d = await api.company(id);
   const c = d.company;
+  const owner = d.admins.find((a) => a.is_owner) || d.admins[0];
   sheet(`<h3>${esc(c.name || "Adsız firma")}</h3>
     <div class="row small muted">${c.active ? `<span class="chip ok">Aktif</span>` : `<span class="chip bad">Durduruldu</span>`}
       <span>Açılış: ${dt(c.created_at)}</span><span>${d.stats.done} tamamlanan · ${d.stats.open} açık iş</span></div>
@@ -478,7 +483,26 @@ async function firmDetail(id) {
       </div>
       <label class="fl"><span>Para birimi</span><select name="currency">${["EUR", "USD", "GBP", "TRY"].map((x) => `<option ${x === c.currency ? "selected" : ""}>${x}</option>`).join("")}</select></label>
       <label class="fl"><span>Not (sadece siz görürsünüz)</span><input name="note" value="${esc(c.note || "")}" maxlength="500"></label>
-      <div class="row"><button class="btn primary">Kaydet</button></div>
+      <details ${contractMissing(c, owner).length ? "open" : ""}><summary style="cursor:pointer;font-weight:600">Sözleşme bilgileri ${contractMissing(c, owner).length ? `<span class="chip warn">${contractMissing(c, owner).length} eksik</span>` : `<span class="chip ok">Tam</span>`}</summary>
+        <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">
+          <label class="fl"><span>Ticari ünvan</span><input name="legal_name" value="${esc(c.legal_name || "")}" maxlength="200" placeholder="${esc(c.name || "")} (boşsa firma adı yazılır)"></label>
+          <label class="fl"><span>Adres</span><input name="address" value="${esc(c.address || "")}" maxlength="300"></label>
+          <div class="grid2">
+            <label class="fl"><span>Vergi dairesi</span><input name="tax_office" value="${esc(c.tax_office || "")}" maxlength="80"></label>
+            <label class="fl"><span>Vergi / TC kimlik no</span><input name="tax_no" value="${esc(c.tax_no || "")}" maxlength="20" inputmode="numeric"></label>
+          </div>
+          <div class="grid2">
+            <label class="fl"><span>Yetkili (imzalayan)</span><input name="contact_name" value="${esc(c.contact_name || "")}" maxlength="80" placeholder="${esc(owner?.full_name || "")}"></label>
+            <label class="fl"><span>Sözleşme tarihi</span><input name="contract_date" type="date" value="${esc(String(c.contract_date || "").slice(0, 10))}"></label>
+          </div>
+          <div class="grid2">
+            <label class="fl"><span>E-posta</span><input name="contact_email" type="email" value="${esc(c.contact_email || "")}" maxlength="120" placeholder="${esc(owner?.email || "")}"></label>
+            <label class="fl"><span>Telefon</span><input name="contact_phone" value="${esc(c.contact_phone || "")}" maxlength="30" inputmode="tel" placeholder="${esc(phone(owner?.phone || ""))}"></label>
+          </div>
+          <div class="small muted">Boş bırakılan yetkili, e-posta ve telefon ana kişiden alınır. Sağlayıcı bilgileri Sistem sekmesinde.</div>
+        </div>
+      </details>
+      <div class="row"><button class="btn primary">Kaydet</button><button type="button" class="btn" id="contractBtn">📄 Sözleşmeyi aç</button></div>
     </form>
 
     <h2>Hesap özeti</h2>
@@ -534,8 +558,16 @@ async function firmDetail(id) {
     $("#cf", el).onsubmit = async (e) => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(e.target));
-      try { await api.update_company({ company_id: id, name: f.name, note: f.note, sold_by: f.sold_by, setup_fee: f.setup_fee, fee_per_transfer: f.fee_per_transfer, currency: f.currency }); toast("Kaydedildi"); close(); await firmDetail(id); render(); }
+      const extra = Object.fromEntries(CONTRACT_KEYS.map((k) => [k, f[k] ?? ""]));
+      try { await api.update_company({ company_id: id, name: f.name, note: f.note, sold_by: f.sold_by, setup_fee: f.setup_fee, fee_per_transfer: f.fee_per_transfer, currency: f.currency, ...extra }); toast("Kaydedildi"); close(); await firmDetail(id); render(); }
       catch (er) { toast(er.message); }
+    };
+    $("#contractBtn", el).onclick = () => {
+      // kaydedilmemiş değişiklikler de sözleşmeye yansısın
+      const f = Object.fromEntries(new FormData($("#cf", el)));
+      const cc = { ...c, ...Object.fromEntries(CONTRACT_KEYS.map((k) => [k, (f[k] ?? "").trim() || null])), name: f.name || c.name,
+        setup_fee: Number(f.setup_fee), fee_per_transfer: Number(f.fee_per_transfer), currency: f.currency };
+      openContract(cc, owner, d.provider || {});
     };
     el.querySelectorAll("[data-setup]").forEach((b) => b.onclick = async () => {
       try {
@@ -583,6 +615,196 @@ async function firmDetail(id) {
       catch (er) { toast(er.message); }
     };
   });
+}
+
+// ═════════════ Satış sözleşmesi ═════════════
+// Firma kartındaki bilgiler + Sistem sekmesindeki sağlayıcı bilgileri ile otomatik doldurulur; eksik alanlar sarı görünür.
+const CONTRACT_KEYS = ["legal_name", "address", "tax_office", "tax_no", "contact_name", "contact_email", "contact_phone", "contract_date"];
+/** Firma kartında sözleşme için eksik kalan alanlar (yetkili, e-posta, telefon ana kişiden tamamlanır) */
+function contractMissing(c, owner) {
+  const m = [];
+  if (!c.address) m.push("adres");
+  if (!c.tax_office) m.push("vergi dairesi");
+  if (!c.tax_no) m.push("vergi no");
+  if (!c.contact_name && !owner?.full_name) m.push("yetkili");
+  return m;
+}
+const CUR_WORD = { EUR: ["Avro", "sent"], USD: ["ABD Doları", "sent"], GBP: ["İngiliz Sterlini", "peni"], TRY: ["Türk lirası", "kuruş"] };
+/** Tam sayıyı yazıyla: 1500 → "bin beş yüz" */
+function yaziyla(n) {
+  n = Math.floor(Math.abs(n));
+  if (n === 0) return "sıfır";
+  const bir = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"];
+  const on = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"];
+  const uc = (x) => { const y = Math.floor(x / 100), o = Math.floor(x / 10) % 10, b = x % 10;
+    return [y ? (y === 1 ? "yüz" : bir[y] + " yüz") : "", on[o], bir[b]].filter(Boolean).join(" "); };
+  const parts = [], names = ["", "bin", "milyon", "milyar"];
+  for (let i = 0; n > 0; i++, n = Math.floor(n / 1000)) {
+    const g = n % 1000; if (!g) continue;
+    parts.unshift(i === 1 && g === 1 ? "bin" : [uc(g), names[i]].filter(Boolean).join(" "));
+  }
+  return parts.join(" ");
+}
+/** 1500, "EUR" → "1.500 EUR (bin beş yüz Avro)" */
+function para(n, cur) {
+  const v = Number(n || 0), tam = Math.floor(v), kurus = Math.round((v - tam) * 100), [w, k] = CUR_WORD[cur] || [cur, ""];
+  const yazi = `${yaziyla(tam)} ${w}${kurus ? ` ${yaziyla(kurus)} ${k}` : ""}`;
+  return `${nf(v, kurus ? 2 : 0)} ${cur} (${yazi})`;
+}
+
+function contractHtml(c, owner, p) {
+  const f = (v, label) => v ? esc(v) : `<span class="miss">[${esc(label)}]</span>`;
+  const firma = {
+    unvan: c.legal_name || c.name, adres: c.address, vd: c.tax_office, vno: c.tax_no,
+    yetkili: c.contact_name || owner?.full_name, eposta: c.contact_email || owner?.email, tel: c.contact_phone || phone(owner?.phone || ""),
+  };
+  const cur = c.currency || "EUR", tl = cur === "TRY";
+  const tarih = day(c.contract_date || today());
+  const court = p.court || "Fethiye";
+  const taraf = (baslik, kisa, x) => `<h3>${baslik} <span class="lite">(bundan sonra “${kisa}”)</span></h3>
+    <table class="kv"><tr><th>Ticari ünvan</th><td>${f(x.unvan, "ÜNVAN")}</td></tr>
+      <tr><th>Adres</th><td>${f(x.adres, "ADRES")}</td></tr>
+      <tr><th>Vergi dairesi / no</th><td>${f(x.vd, "VERGİ DAİRESİ")} / ${f(x.vno, "VERGİ NO")}</td></tr>
+      <tr><th>Yetkili</th><td>${f(x.yetkili, "AD SOYAD")}</td></tr>
+      <tr><th>E-posta / telefon</th><td>${f(x.eposta, "E-POSTA")} / ${f(x.tel, "TELEFON")}</td></tr></table>`;
+  const sag = { unvan: p.legal_name, adres: p.address, vd: p.tax_office, vno: p.tax_no, yetkili: p.contact_name, eposta: p.email, tel: p.phone };
+  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>ShuttlePing Hizmet Sözleşmesi — ${esc(firma.unvan || "")}</title>
+<style>
+  @page { size: A4; margin: 18mm 18mm 20mm; }
+  * { box-sizing: border-box; }
+  body { font: 11pt/1.5 "Segoe UI", Arial, sans-serif; color: #111; max-width: 820px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 17pt; text-align: center; margin: 4px 0 2px; }
+  .sub { text-align: center; color: #555; margin-bottom: 18px; }
+  h2 { font-size: 12pt; margin: 18px 0 6px; break-after: avoid; }
+  h3 { font-size: 11pt; margin: 12px 0 4px; }
+  .lite { font-weight: 400; color: #555; }
+  p, li { margin: 4px 0; text-align: justify; }
+  ol { padding-left: 22px; margin: 4px 0; } ol ol { list-style: lower-alpha; }
+  table.kv { width: 100%; border-collapse: collapse; margin: 4px 0 8px; }
+  table.kv th, table.kv td { border: 1px solid #bbb; padding: 5px 8px; text-align: left; vertical-align: top; }
+  table.kv th { width: 32%; background: #f3f5f7; font-weight: 600; }
+  .miss { background: #fff3a8; padding: 0 3px; border-radius: 3px; }
+  .sign { display: flex; gap: 40px; margin-top: 36px; break-inside: avoid; }
+  .sign div { flex: 1; border-top: 1px solid #333; padding-top: 6px; min-height: 110px; }
+  .bar { position: sticky; top: 0; background: #0B2233; color: #fff; padding: 10px 14px; border-radius: 10px; display: flex; gap: 12px; align-items: center; margin-bottom: 18px; }
+  .bar button { background: #0A5BD3; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+  .bar span { flex: 1; font-size: 10pt; color: #C9D6DF; }
+  @media print { .bar { display: none; } body { padding: 0; } .miss { background: none; } }
+</style></head><body>
+<div class="bar"><span>Sarı alanlar eksik bilgidir; firma kartından veya Sistem sekmesinden doldurulunca kendiliğinden gelir. PDF için Yazdır → “PDF olarak kaydet”.</span><button onclick="print()">Yazdır / PDF</button></div>
+<h1>ShuttlePing Hizmet Satış Sözleşmesi</h1>
+<div class="sub">Sözleşme tarihi: ${esc(tarih)}</div>
+
+<h2>Madde 1 – Taraflar</h2>
+${taraf("Hizmet Sağlayıcı", "Sağlayıcı", sag)}
+${taraf("Müşteri", "Firma", firma)}
+<p>Sağlayıcı ve Firma birlikte “Taraflar” olarak anılır. Taraflar, yukarıdaki adreslerin tebligat adresi olduğunu kabul eder.</p>
+
+<h2>Madde 2 – Tanımlar</h2>
+<ol>
+  <li><b>Sistem:</b> ShuttlePing adıyla sunulan; WhatsApp üzerinden iş dağıtımı, web paneli, yolcu bilgilendirmesi, uçuş takibi ve raporlamadan oluşan yazılım hizmeti.</li>
+  <li><b>Panel:</b> Firmanın tarayıcıdan girdiği yönetim ekranı (panel.shuttleping.com).</li>
+  <li><b>Transfer:</b> Sisteme açılan, bir veya birden çok yolcunun bir noktadan alınıp bir veya birden çok noktaya bırakılması işi.</li>
+  <li><b>Tamamlanan transfer:</b> Sistemde durumu “tamamlandı” olan transfer. İptal edilen, taslakta kalan veya sistem dışında yapılan işler tamamlanan transfer sayılmaz.</li>
+  <li><b>Birleşik araç:</b> Birden çok transferin tek araçta yapılması. Bu durumda araca bağlanan her transfer ayrı bir tamamlanan transfer sayılır.</li>
+  <li><b>Kullanıcı:</b> Firmanın panele erişim verdiği çalışanlar (yönetici, operasyon, muhasebe) ile otel ve acente kullanıcıları.</li>
+  <li><b>Şoför:</b> Firmanın sisteme kaydettiği, işleri WhatsApp üzerinden alan sürücü. <b>Yolcu:</b> Transferi yapılan kişi.</li>
+</ol>
+
+<h2>Madde 3 – Sözleşmenin konusu ve hizmetin kapsamı</h2>
+<p>Sözleşmenin konusu, Sağlayıcı’nın Sistem’i Firma için kurması ve sözleşme süresince Firma’nın kullanımına açmasıdır. Hizmet şunları kapsar:</p>
+<ol>
+  <li>WhatsApp üzerinden yazılı veya sesli mesajla iş açma, işin şoförlere dağıtılması, şoförün işi kabul etmesi, alış ve bırakış bildirimleri;</li>
+  <li>Yolcuya şoför ve araç bilgisi ile canlı takip bağlantısı gönderilmesi;</li>
+  <li>Uçuş numarası girilen işlerde uçuş takibi ve rötar bildirimi;</li>
+  <li>Panel: iş listesi ve pano, ara duraklı rota, işleri tek araçta birleştirme, km’ye göre şoför hak edişi, cari ve raporlar, kullanıcı rolleri, otel ve acente girişi;</li>
+  <li>Sistem’in bakımı, güncellenmesi ve yeni özelliklerin ek ücret olmadan Firma’ya açılması.</li>
+</ol>
+<p>Araç, şoför, sigorta, ruhsat ve izinler ile transfer hizmetinin kendisi Firma’nın sorumluluğundadır; Sağlayıcı yalnızca yazılım hizmeti verir.</p>
+
+<h2>Madde 4 – Kurulum ve devreye alma</h2>
+<ol>
+  <li>Firma; firma bilgilerini, şoför listesini, araç ve plakaları Sağlayıcı’ya iletir. Kurulum, bu bilgilerin tamamlanmasını izleyen 5 iş günü içinde yapılır.</li>
+  <li>Kurulumda bölgenin havalimanı, otel ve mevkileri Sistem’e tanıtılır; Firma ve çalışanlarına kullanım gösterilir. Şoförlerin uygulama indirmesi gerekmez.</li>
+  <li>Kurulumun tamamlandığı günden itibaren 7 gün boyunca Sağlayıcı, gerçek işlerin Sistem’den yürümesi için yerinde veya uzaktan destek verir.</li>
+</ol>
+
+<h2>Madde 5 – Ücretler, faturalama ve ödeme</h2>
+<table class="kv">
+  <tr><th>Kurulum ücreti (tek sefer)</th><td>${para(c.setup_fee, cur)}</td></tr>
+  <tr><th>Transfer başı ücret</th><td>${para(c.fee_per_transfer, cur)} / tamamlanan transfer</td></tr>
+  <tr><th>Aylık sabit ücret</th><td>Yok</td></tr>
+</table>
+<ol>
+  <li>Kurulum ücreti, kurulum tamamlandığında faturalanır.</li>
+  <li>Transfer ücreti her ayın son günü, o ay tamamlanan transfer sayısı üzerinden faturalanır. Faturayla birlikte transferlerin listesi Firma’ya iletilir; liste panelde de görülebilir.</li>
+  <li>WhatsApp mesaj ücretleri ve Sistem’in kullandığı diğer servislerin bedeli fiyata dahildir.</li>
+  <li>Ücretlere KDV dahil değildir.${tl ? "" : ` Fatura Türk lirası olarak, fatura tarihindeki T.C. Merkez Bankası döviz satış kuru üzerinden düzenlenir.`}</li>
+  <li>Faturalar, fatura tarihinden itibaren 7 gün içinde ${p.iban ? `Sağlayıcı’nın <b>${esc(p.iban)}</b> IBAN numaralı hesabına` : "Sağlayıcı’nın bildireceği banka hesabına"} ödenir. Firma, faturaya 7 gün içinde yazılı olarak itiraz edebilir.</li>
+  <li>Vadesinde ödenmeyen fatura için Sağlayıcı yazılı bildirim yapar. Bildirimden itibaren 15 gün içinde ödeme yapılmazsa Sağlayıcı hizmeti ödeme yapılana kadar durdurabilir; Firma’nın verileri bu sürede silinmez.</li>
+  <li>Kurulum ücreti iade edilmez. Sağlayıcı fiyatları en az 30 gün önceden yazılı bildirerek ve yılda en fazla bir kez değiştirebilir; Firma değişikliği kabul etmezse sözleşmeyi Madde 9’a göre feshedebilir.</li>
+</ol>
+
+<h2>Madde 6 – Tarafların yükümlülükleri</h2>
+<h3>Sağlayıcı</h3>
+<ol>
+  <li>Sistem’i çalışır durumda tutar; arıza bildirimlerine mesai saatleri içinde en geç 4 saat içinde döner.</li>
+  <li>Firma’nın verilerini diğer firmalardan ayrı tutar; yalnızca hizmeti vermek için kullanır.</li>
+  <li>Planlı bakım çalışmalarını mümkün olduğunca gece saatlerinde ve önceden haber vererek yapar.</li>
+</ol>
+<h3>Firma</h3>
+<ol>
+  <li>Sistem’e doğru bilgi girer; şoför ve yolcu telefon numaralarını Sistem’e kaydetmek ve onlara WhatsApp mesajı gönderilmesi için gerekli bilgilendirmeyi ve izni sağlar.</li>
+  <li>WhatsApp ve Meta kullanım kurallarına uyar; Sistem’i transfer işi dışında toplu mesaj, reklam veya istenmeyen mesaj göndermek için kullanmaz.</li>
+  <li>Kullanıcı şifrelerini korur; kullanıcılarının Sistem’de yaptığı işlemlerden sorumludur.</li>
+  <li>Sistem’i kopyalamaz, çoğaltmaz, tersine mühendislik yapmaz ve üçüncü kişilere kullandırmaz.</li>
+</ol>
+
+<h2>Madde 7 – Kişisel veriler ve gizlilik</h2>
+<ol>
+  <li>6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında Firma veri sorumlusu, Sağlayıcı veri işleyendir. Sağlayıcı, yolcu ve şoför verilerini yalnızca Firma adına ve hizmeti vermek için işler.</li>
+  <li>Sağlayıcı verilerin güvenliği için gerekli teknik ve idari tedbirleri alır. Veriler; barındırma, WhatsApp Business (Meta), harita ve uçuş bilgisi servisleri aracılığıyla işlenir ve bu servislerin bir kısmı yurt dışında bulunabilir. Firma, ilgili kişileri bu konuda aydınlatır ve gereken izinleri alır.</li>
+  <li>Sağlayıcı, bir veri ihlalini öğrendiğinde en geç 72 saat içinde Firma’ya bildirir.</li>
+  <li>Taraflar, sözleşme nedeniyle öğrendikleri ticari bilgileri gizli tutar. Bu yükümlülük sözleşme bittikten sonra 2 yıl sürer.</li>
+</ol>
+
+<h2>Madde 8 – Hizmet sürekliliği ve sorumluluğun sınırı</h2>
+<ol>
+  <li>Sağlayıcı, Sistem’in kesintisiz çalışması için makul çabayı gösterir. İnternet, WhatsApp, Meta, uçuş verisi gibi üçüncü kişi servislerinden kaynaklanan kesinti ve hatalardan sorumlu değildir. Uçuş bilgileri bilgilendirme amaçlıdır.</li>
+  <li>Sağlayıcı’nın bu sözleşmeden doğan toplam sorumluluğu, zararın doğduğu tarihten önceki son 3 ayda Firma’nın ödediği transfer ücretleri toplamı ile sınırlıdır. Dolaylı zarar ve kâr kaybından sorumluluk yoktur; kast ve ağır ihmal halleri saklıdır.</li>
+  <li>Doğal afet, salgın, savaş, yasal düzenleme ve benzeri mücbir sebep hallerinde, etkilenen taraf yükümlülüklerini yerine getirememekten sorumlu tutulmaz ve durumu diğer tarafa derhal bildirir.</li>
+</ol>
+
+<h2>Madde 9 – Süre, fesih ve verilerin teslimi</h2>
+<ol>
+  <li>Sözleşme imza tarihinde yürürlüğe girer ve 1 yıl sürer. Taraflardan biri süre bitiminden 30 gün önce yazılı bildirimde bulunmazsa birer yıl uzar.</li>
+  <li>Taraflardan her biri, 30 gün önceden yazılı bildirimde bulunarak sözleşmeyi feshedebilir.</li>
+  <li>Taraflardan biri esaslı bir yükümlülüğünü ihlal eder ve yazılı ihtardan itibaren 15 gün içinde ihlali gidermezse, diğer taraf sözleşmeyi derhal feshedebilir.</li>
+  <li>Fesih tarihine kadar tamamlanan transferler faturalanır ve ödenir.</li>
+  <li>Firma, sözleşme bittikten sonra 30 gün içinde isterse transfer, şoför ve cari kayıtları Excel/CSV olarak kendisine teslim edilir. Bu süreden sonraki 60 gün içinde veriler, yasal saklama yükümlülükleri saklı kalmak üzere silinir.</li>
+</ol>
+
+<h2>Madde 10 – Diğer hükümler</h2>
+<ol>
+  <li>Sistem’in yazılımı, tasarımı ve ShuttlePing markası üzerindeki tüm haklar Sağlayıcı’ya aittir. Firma’nın Sistem’e girdiği veriler Firma’ya aittir.</li>
+  <li>Taraflar, karşı tarafın yazılı onayı olmadan bu sözleşmeden doğan hak ve yükümlülüklerini üçüncü kişilere devredemez.</li>
+  <li>Madde 1’deki adreslere yapılan tebligatlar geçerlidir. E-posta ile yapılan bildirimler yazılı bildirim sayılır. Adres değişikliği yazılı bildirilmedikçe eski adrese yapılan tebligat geçerlidir.</li>
+  <li>Sözleşmede yapılacak değişiklikler yazılı olmalı ve iki tarafça imzalanmalıdır.</li>
+  <li>Bu sözleşmeden doğan uyuşmazlıklarda ${esc(court)} Mahkemeleri ve İcra Daireleri yetkilidir.</li>
+  <li>Bu sözleşme 10 maddeden oluşur; ${esc(tarih)} tarihinde iki nüsha olarak düzenlenmiş ve taraflarca imzalanmıştır.</li>
+</ol>
+
+<div class="sign">
+  <div><b>Sağlayıcı</b><br>${f(sag.unvan, "ÜNVAN")}<br>${f(sag.yetkili, "AD SOYAD")}<br><br>İmza / kaşe</div>
+  <div><b>Firma</b><br>${f(firma.unvan, "ÜNVAN")}<br>${f(firma.yetkili, "AD SOYAD")}<br><br>İmza / kaşe</div>
+</div>
+</body></html>`;
+}
+
+function openContract(c, owner, provider) {
+  const w = window.open("", "_blank");
+  if (!w) { toast("Açılır pencere engellendi; tarayıcıda bu siteye izin verin."); return; }
+  w.document.open(); w.document.write(contractHtml(c, owner, provider)); w.document.close();
 }
 
 // ═════════════ Ücretler ═════════════
@@ -757,7 +979,36 @@ async function renderSystem() {
       ${s.cron.map((c) => `<tr><td class="small" style="white-space:nowrap">${dt(c.created)}</td><td>${c.status_code === 200 ? `<span class="chip ok">200</span>` : `<span class="chip bad">${c.status_code ?? "hata"}</span>`}</td>
         <td class="small muted" style="font-family:ui-monospace,monospace">${esc(c.content || "")}</td></tr>`).join("") || `<tr><td class="empty">Kayıt yok</td></tr>`}
     </tbody></table></div>
-    <p class="small muted">Toplam: ${s.counts.companies} aktif firma · ${s.counts.drivers} aktif şoför</p>`;
+    <p class="small muted">Toplam: ${s.counts.companies} aktif firma · ${s.counts.drivers} aktif şoför</p>
+
+    <h2>Sözleşme — sağlayıcı bilgileri</h2>
+    <form id="pf" class="card pad" style="display:flex;flex-direction:column;gap:12px">
+      <div class="small muted">Satış sözleşmesinde "Hizmet Sağlayıcı" olarak bu bilgiler yazılır. Firma bilgileri her firmanın kartından gelir.</div>
+      <label class="fl"><span>Ticari ünvan</span><input name="legal_name" maxlength="200"></label>
+      <label class="fl"><span>Adres</span><input name="address" maxlength="300"></label>
+      <div class="grid2">
+        <label class="fl"><span>Vergi dairesi</span><input name="tax_office" maxlength="80"></label>
+        <label class="fl"><span>Vergi / TC kimlik no</span><input name="tax_no" maxlength="20" inputmode="numeric"></label>
+      </div>
+      <div class="grid2">
+        <label class="fl"><span>Yetkili (imzalayan)</span><input name="contact_name" maxlength="80"></label>
+        <label class="fl"><span>Yetkili mahkeme</span><input name="court" maxlength="60" placeholder="Fethiye"></label>
+      </div>
+      <div class="grid2">
+        <label class="fl"><span>E-posta</span><input name="email" type="email" maxlength="120"></label>
+        <label class="fl"><span>Telefon</span><input name="phone" maxlength="30" placeholder="+90 546 590 45 94"></label>
+      </div>
+      <label class="fl"><span>IBAN (ödeme için, isteğe bağlı)</span><input name="iban" maxlength="40"></label>
+      <div class="row"><button class="btn primary">Kaydet</button><span class="small muted" id="pfMsg"></span></div>
+    </form>`;
+  const pf = $("#pf");
+  const { provider: pv } = await api.provider();
+  for (const [k, v] of Object.entries(pv || {})) if (pf.elements[k]) pf.elements[k].value = v;
+  pf.onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api.set_provider({ provider: Object.fromEntries(new FormData(pf)) }); toast("Sağlayıcı bilgileri kaydedildi"); }
+    catch (er) { toast(er.message); }
+  };
 }
 
 boot();
